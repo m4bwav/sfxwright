@@ -14,6 +14,8 @@ import sfx  # noqa: E402
 import sfx_audio as A  # noqa: E402
 import sfx_synth as Y  # noqa: E402
 
+# Compare class: harvestwright: kevintngo-audio https://github.com/kevintngo/lumenwake tier - 2026-11-28
+
 
 def run(*argv):
     buf = io.StringIO()
@@ -827,3 +829,70 @@ class Scene(Base):
         code, r = run("scene", "--plan", p, "--out", self.d / "x.wav")
         self.assertEqual(code, 1)
         self.assertIn("room", r["error"])
+
+
+class Compare(Base):
+    """`compare`: a reference against a re-made copy, blind to phase. Our own recipes at 16 kHz."""
+
+    def step(self, name, seed):
+        f = self.d / name
+        self.assertEqual(run("synth", "footstep", "--out", f, "--seed", seed, "--sr", 16000, "--param", "surface=gravel")[0], 0)
+        return f
+
+    def changed(self, src, name, fn):
+        au = A.read_audio(src)
+        f = self.d / name
+        A.write_wav(f, A.Audio(au.sr, [fn(au.mono())]))
+        return f
+
+    def test_file_against_itself(self):
+        f = self.step("a.wav", 1)
+        code, r = run("compare", f, f)
+        self.assertEqual(code, 0)
+        self.assertEqual((r["band_db"], r["lts_db"], r["level_db"], r["env_r"], r["flags"]), (0.0, 0.0, 0.0, 1.0, []))
+
+    def test_other_seed_reads_close_though_waveforms_differ(self):
+        a, b = self.step("a.wav", 1), self.step("b.wav", 2)
+        x, y = A.read_audio(a).mono(), A.read_audio(b).mono()
+        n = min(len(x), len(y))
+        self.assertLess(abs(A._pearson(x[:n], y[:n])), 0.2, "the two takes share no waveform")
+        r = run("compare", a, b)[1]
+        far = run("compare", a, self.changed(a, "rev.wav", lambda m: m[::-1]))[1]
+        self.assertLess(r["band_db"], far["band_db"] / 2)
+        self.assertGreater(r["env_r"], 0.8)
+        self.assertLess(far["env_r"], 0.5)
+        self.assertIn("FAR", far["flags"])
+        self.assertIn("ENV_DRIFT", far["flags"])
+
+    def test_gain_reads_as_level(self):
+        a = self.step("a.wav", 1)
+        r = run("compare", a, self.changed(a, "half.wav", lambda m: [v * 0.5 for v in m]))[1]
+        self.assertAlmostEqual(r["level_db"], -6.02, delta=0.2)
+        self.assertAlmostEqual(r["band_db"], 6.02, delta=0.6)
+        self.assertGreater(r["env_r"], 0.99)
+
+    def test_dulled_copy_raises_spectrum_difference(self):
+        a = self.step("a.wav", 1)
+
+        def dull(m):
+            out, last = [], 0.0
+            for v in m:
+                last = 0.9 * last + 0.1 * v
+                out.append(last)
+            return out
+        same = run("compare", a, self.step("b.wav", 2))[1]
+        r = run("compare", a, self.changed(a, "dull.wav", dull))[1]
+        self.assertGreater(r["lts_db"], 6.0)
+        self.assertGreater(r["lts_db"], same["lts_db"] + 3.0)
+
+    def test_rates_are_brought_together_and_short_input_fails(self):
+        a = self.step("a.wav", 1)
+        hi = self.d / "hi.wav"
+        self.assertEqual(run("synth", "footstep", "--out", hi, "--seed", 1, "--sr", 32000, "--param", "surface=gravel")[0], 0)
+        r = run("compare", a, hi)[1]
+        self.assertEqual(r["sr"], 16000)
+        tiny = self.d / "tiny.wav"
+        A.write_wav(tiny, A.Audio(16000, [[0.1] * 40]))
+        code, r = run("compare", a, tiny)
+        self.assertEqual(code, 1)
+        self.assertIn("10 ms", r["error"])
