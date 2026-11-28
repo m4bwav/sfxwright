@@ -87,3 +87,11 @@ Real tone always trips the checks written for one-shots: the takes flagged CUT_T
 ## avsync, uncalibrated, 2026-11-20
 
 The 1-frame limit is sfxwright's tight sync class, kept from `place`. LiveFoley (arXiv:2611.05988) found viewers notice action lag near 0.34 s, speech 0.49 s, ambient 0.85 s (6 people), far looser than film practice, so it is context, not the limit. Synthetic flash and click clip: 120 ms late reads 109 ms, in sync reads -11 ms (onset reader bias). Two real generated clips gave 1 and 2 pairs and lags that meant nothing, hence FEW_EVENTS. Calibrate on real V2A takes before trusting it on live footage.
+
+## compare, uncalibrated, 2026-11-28
+
+<!-- harvestwright: kevintngo-audio https://github.com/kevintngo/lumenwake tier - 2026-11-28 -->
+
+`compare REF TEST` reads a copy against its reference without looking at phase, so a re-synthesized sound with new noise can still read close. `band_db` is the main number: mean absolute third-octave level difference over 10 ms frames. `env_r` is the correlation of the 5 ms level in dB, `lts_db` the long-term spectrum difference at a twelfth of an octave, `level_db` test minus reference. Level is not matched first: a 6 dB gain reads 6 dB in `band_db` and `lts_db` too, so read `level_db` first. Rates differ: the higher one is brought down roughly (moving average, linear), good enough to measure. Only the first 30 s are read unless `--seconds` says more; a second of sound takes about a second.
+
+Flags are hints to listen, never a verdict: FAR over 4 dB `band_db`, ENV_DRIFT under 0.95 `env_r`. Where the limits come from, all on files, none on ears: ten short sounds at 24 kHz read a mean 1.98 dB and r 0.985 through Opus at 16 kbit/s, 3.77 dB and 0.963 as a parametric sketch, 5.85 dB and 0.925 through Opus at 6 kbit/s. One held-out error chord: 2.23, 3.63 and 6.79 dB. Noise sets a floor: another seed of the same `synth footstep` gravel recipe reads 3.65 dB and r 0.989 against the first, so on noisy sounds anything under about 4 dB is as close as a second take. Tonal sounds have no such floor. Low bands hold few bins on short windows, so rumble under about 60 Hz is read coarsely.

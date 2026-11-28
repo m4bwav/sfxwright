@@ -13,6 +13,7 @@ needed only for `gen`; without it, `gen --workflow-out` writes the workflow to h
   register  attach files and their provenance to a sound in the list
   check     per-file readings and flags            set      one variation set: duplicates, outliers, level
   timing    a sequence: are the hits too evenly spaced or too alike
+  compare   a reference against its re-encoded or re-synthesized copy: band error over time, envelope, spectrum
   degrade   plant a known fault, to test the checks
   edit      trim, fade, gain, pitch, stretch, reverse, convolve, dc, tidy, softclip
   layer     stack parts with offsets, aligned on their peaks
@@ -52,7 +53,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sfx_audio as A  # noqa: E402
 import sfx_synth as S  # noqa: E402
 
-VERSION = "0.2.3"
+VERSION = "0.2.4"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")
@@ -736,6 +737,18 @@ def cmd_timing(a):
     if cs and A.median(cs) > A.LIMITS.get("dup_corr", 0.98):
         flags.append("SAME_SAMPLE")
     return {"ok": True, "onsets": len(t), "mean_gap_s": round(mean, 3), "gap_cv": round(cv, 3), "neighbour_corr_median": round(A.median(cs), 3) if cs else None, "flags": flags}
+
+
+# harvestwright: kevintngo-audio https://github.com/kevintngo/lumenwake tier - 2026-11-28
+def cmd_compare(a):
+    """Reference against a re-encoded or re-synthesized copy; the flags are hints to listen, never a verdict."""
+    r = A.compare(A.read_audio(a.ref), A.read_audio(a.test), floor_db=a.floor, max_s=a.seconds)
+    flags = []
+    if r["band_db"] > A.LIMITS["compare_band_db"]:
+        flags.append("FAR")
+    if r["env_r"] < A.LIMITS["compare_env_r"]:
+        flags.append("ENV_DRIFT")
+    return dict({"ok": True, "ref": a.ref, "test": a.test}, flags=flags, **r)
 
 
 def cmd_degrade(a):
@@ -1832,6 +1845,11 @@ def build_parser():
     c.add_argument("files", nargs="+")
     c.add_argument("--force", action="store_true", help="the set spans a force axis: flag FORCE_GAIN_ONLY when the louder takes are not brighter")
     add("timing", cmd_timing).add_argument("file")
+    c = add("compare", cmd_compare)
+    c.add_argument("ref")
+    c.add_argument("test")
+    c.add_argument("--floor", type=float, default=50.0, help="dB under the reference's loudest band cell that still counts")
+    c.add_argument("--seconds", type=float, default=30.0, help="compare at most this much from the start")
     c = add("degrade", cmd_degrade)
     c.add_argument("input")
     c.add_argument("out")
