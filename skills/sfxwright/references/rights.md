@@ -13,6 +13,8 @@ Not legal advice. Checked 2026-11-06; wording changes. `sfx.py ship` applies the
 | BOOM, A Sound Effect, Sonniss library | Per pack | Reported to bar AI training; read each EULA |
 | OpenGameArt | Per asset | Provenance varies |
 
+A re-encoded, packed or re-synthesized copy of a sound (a parametric sketch included) is a derivative of that sound: the source's licence and provenance carry through.
+
 ## Models
 
 - **Stable Audio 3 and Open 1.0:** Stability Community License. Business use requires registering; ends above USD 1M yearly revenue with affiliates. You own outputs as far as law allows. Whether earlier output survives termination: the text is silent. Do not bundle weights.

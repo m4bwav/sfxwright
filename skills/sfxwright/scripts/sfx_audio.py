@@ -2,6 +2,8 @@
 
 WAV is read and written here. Any other format goes through ffmpeg when it is on PATH. Samples are floats in -1..1.
 Every number printed by measure() is a heuristic reading, never a verdict. See references/thresholds.md.
+
+compare() (reference against a re-encoded or re-synthesized copy): harvestwright: kevintngo-audio https://github.com/kevintngo/lumenwake tier - 2026-11-28
 """
 import array
 import cmath
@@ -528,7 +530,8 @@ def noise_period(mono, sr, min_s=0.02, max_s=1.0):
 # Starting thresholds, calibrated as references/thresholds.md says.
 LIMITS = {"tone_gap_db": 6.0, "dc_db": -60.0, "head_db": -50.0, "tail_db": -60.0, "click": 20.0, "floor_db": -60.0, "flat_run": 4,
           "lead_s": 0.05, "end_s": 0.25, "seam": 5.0, "seam_spectral": 1.0, "mono_loss_db": 3.0,
-          "haas_echo_ms": 30.0, "haas_corr": 0.5, "noise_period": 0.3}
+          "haas_echo_ms": 30.0, "haas_corr": 0.5, "noise_period": 0.3,
+          "compare_band_db": 4.0, "compare_env_r": 0.95}
 
 
 def flag(m, want_seconds=None, waive=(), loop=False, seam=None, spectral=None):
@@ -562,3 +565,137 @@ def flag(m, want_seconds=None, waive=(), loop=False, seam=None, spectral=None):
     if loop and spectral is not None and spectral > LIMITS["seam_spectral"]:
         f.append("SEAM_SPECTRAL")
     return [x for x in f if x not in waive]
+
+
+# harvestwright: kevintngo-audio https://github.com/kevintngo/lumenwake tier - 2026-11-28
+# The measure follows the report idea of lumenwake's sketch tool (MIT, credited in the CHANGELOG); written fresh from notes.
+_FFT_TABLES = {}
+
+
+def _power_spectrum(frame, n):
+    """Power of the first n/2+1 bins of an n-point FFT (n a power of two); iterative, with cached tables."""
+    tab = _FFT_TABLES.get(n)
+    if tab is None:
+        bits = n.bit_length() - 1
+        tab = _FFT_TABLES[n] = ([int(bin(i)[2:].zfill(bits)[::-1], 2) for i in range(n)],
+                                [cmath.exp(-2j * math.pi * k / n) for k in range(n // 2)])
+    rev, tw = tab
+    m = len(frame)
+    x = [complex(frame[r]) if r < m else 0j for r in rev]
+    size = 2
+    while size <= n:
+        half, step = size // 2, n // size
+        for k in range(half):
+            w = tw[k * step]
+            for i in range(k, n, size):
+                j = i + half
+                t = w * x[j]
+                x[j] = x[i] - t
+                x[i] += t
+        size *= 2
+    return [c.real * c.real + c.imag * c.imag for c in x[: n // 2 + 1]]
+
+
+def to_rate(mono, sr, target):
+    """Rough downsample for measuring: a moving average as wide as the ratio, then linear interpolation."""
+    if sr == target:
+        return mono
+    ratio = sr / float(target)
+    k = max(1, int(round(ratio)))
+    if k > 1:
+        acc, sm = 0.0, []
+        for i, v in enumerate(mono):
+            acc += v
+            if i >= k:
+                acc -= mono[i - k]
+            sm.append(acc / k)
+        mono = sm
+    out, last = [], len(mono) - 1
+    for i in range(int(len(mono) / ratio)):
+        p = i * ratio
+        j = int(p)
+        f = p - j
+        out.append(mono[j] * (1 - f) + (mono[j + 1] if j < last else 0.0) * f)
+    return out
+
+
+def _band_index(n, sr, per_octave, lo=20.0):
+    """Band number for each FFT bin (None outside), bands per_octave to the octave from lo up to Nyquist or 12.9 kHz."""
+    top = min(12900.0, sr * 0.5)
+    nb = int(math.floor(per_octave * math.log(top / lo, 2) + 1e-9))
+    idx = []
+    for b in range(n // 2 + 1):
+        f = b * sr / float(n)
+        k = int(math.floor(per_octave * math.log(f / lo, 2))) if f >= lo else -1
+        idx.append(k if 0 <= k < nb else None)
+    return idx, nb
+
+
+def _pearson(a, b):
+    n = len(a)
+    if n < 2:
+        return 1.0
+    ma, mb = sum(a) / n, sum(b) / n
+    va, vb = sum((v - ma) ** 2 for v in a), sum((v - mb) ** 2 for v in b)
+    if va < 1e-12 or vb < 1e-12:
+        return 1.0 if va < 1e-12 and vb < 1e-12 else 0.0
+    return sum((p - ma) * (q - mb) for p, q in zip(a, b)) / math.sqrt(va * vb)
+
+
+def compare(ref, test, floor_db=50.0, max_s=30.0):
+    """How far a re-encoded or re-synthesized sound is from its reference, blind to phase.
+
+    Both are folded to mono, brought to the lower of the two rates and cut to the shorter length. Returns
+    band_db (mean absolute third-octave level difference over 10 ms frames, cells where both sit more than floor_db
+    under the reference's loudest cell left out), env_r (correlation of the 5 ms RMS level in dB, floored the same
+    way), lts_db (long-term spectrum difference at a twelfth of an octave, 40 dB floor) and level_db (test minus
+    reference RMS). Level is not matched first, so a gain shows in band_db and lts_db too. Heuristic readings only.
+    """
+    sr = min(ref.sr, test.sr)
+    a, b = to_rate(ref.mono(), ref.sr, sr), to_rate(test.mono(), test.sr, sr)
+    n = min(len(a), len(b), int(max_s * sr))
+    if n < max(2, sr // 100):
+        raise AudioError("compare needs at least 10 ms of sound in both files")
+    a, b = a[:n], b[:n]
+    win = 1 << int(round(math.log(sr * 0.0427, 2)))
+    nfft, hop = 2 * win, max(1, int(round(sr * 0.01)))
+    hann = [0.5 - 0.5 * math.cos(2 * math.pi * i / (win - 1)) for i in range(win)]
+    third, n3 = _band_index(nfft, sr, 3)
+    twelfth, n12 = _band_index(nfft, sr, 12)
+    used12 = sorted(set(k for k in twelfth if k is not None))
+
+    def analyse(x):
+        pad = [0.0] * (win // 2) + list(x) + [0.0] * win
+        cells, lts = [], [0.0] * n12
+        for i in range(0, n, hop):
+            ps = _power_spectrum([pad[i + j] * hann[j] for j in range(win)], nfft)
+            row = [0.0] * n3
+            for k3, k12, p in zip(third, twelfth, ps):
+                if k3 is not None:
+                    row[k3] += p
+                if k12 is not None:
+                    lts[k12] += p
+            cells.append([10 * math.log10(v + 1e-20) for v in row])
+        return cells, [10 * math.log10(lts[k] / len(cells) + 1e-20) for k in used12]
+
+    (ca, la), (cb, lb) = analyse(a), analyse(b)
+    floor = max(max(r) for r in ca) - floor_db
+    total, count = 0.0, 0
+    for ra, rb in zip(ca, cb):
+        for p, q in zip(ra, rb):
+            if p > floor or q > floor:
+                total += abs(max(p, floor) - max(q, floor))
+                count += 1
+    lfloor = max(la) - 40.0
+    lts = [abs(max(p, lfloor) - max(q, lfloor)) for p, q in zip(la, lb) if p > lfloor or q > lfloor]
+    step = max(1, int(round(sr * 0.005)))
+
+    def env(x):
+        return [10 * math.log10(sum(v * v for v in x[i:i + step]) / step + 1e-20) for i in range(0, n - step + 1, step)]
+
+    ea, eb = env(a), env(b)
+    efloor = (max(ea) if ea else 0.0) - floor_db
+    ra, rb = math.sqrt(sum(v * v for v in a) / n), math.sqrt(sum(v * v for v in b) / n)
+    return {"sr": sr, "seconds": round(n / float(sr), 3), "band_db": round(total / count, 2) if count else 0.0,
+            "env_r": round(_pearson([max(v, efloor) for v in ea], [max(v, efloor) for v in eb]), 3),
+            "lts_db": round(sum(lts) / len(lts), 2) if lts else 0.0, "level_db": round(db(rb) - db(ra), 2)}

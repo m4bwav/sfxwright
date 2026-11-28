@@ -18,6 +18,7 @@ One listener, blind, 12 sounds, level-matched, first take of each route with no 
 | Silent video, commercial, local | HunyuanVideo-Foley XL, outside EU, UK, KR | LTX-2.x V2V, 10 to 15 s | Install needs a yes |
 | Silent video, hosted | Mirelo SFX 2.0 | | Read its terms |
 | Over USD 1M revenue | Hosted, or a Stability licence | Procedural and CC0 stay free | Never default to SA3 |
+| Web game that may ship no audio files | Make the sound by the normal route, then pack it: Opus at 16 kbit/s inline as base64 | A parametric sketch (see RESEARCH.md), not built here | Never design the sound in code. Score the packed copy with `compare` |
 | Sample pack for sale | Procedural or own recordings | | Generator terms are unclear or against it |
 
 ## ComfyUI

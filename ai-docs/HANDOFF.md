@@ -7,6 +7,7 @@ Wiki at 0.1.28 since 2026-11-18 (synth ir, edit --op compress, new recipes, sequ
 - Optional: books still missing, `books/sfx-wanted-books.md`.
 
 ## Owed, in order
+0. `compare` (0.2.4) is uncalibrated against ears: listen to a pair near 4 dB before trusting FAR. The wiki has no `compare` entry yet.
 0. `scene` (0.2.2) is unheard: render a fly-by and an approach with real takes and listen before calling it good.
 0. `avsync` (0.2.1) is uncalibrated: run it on the first real V2A takes and record readings in thresholds.md.
 1. Evergreen refresh due 2026-11-20.
