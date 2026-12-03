@@ -9,6 +9,7 @@ Not legal advice. Checked 2026-11-06; wording changes. `sfx.py ship` applies the
 | Freesound | Per file: CC0, BY, BY-NC; older Sampling+ | Check each file. AI uploads are tagged; respect `gen_ai_preference`. API previews are lossy: do not ship them |
 | Sonniss GDC | Commercial use, no attribution | No redistribution as sound effects, even edited in packs. No AI training |
 | Kenney | CC0 | Logo restricted |
+| VSCO 2 Community Edition, VCSL (Versilian Studios) | CC0 1.0 (LICENSE files checked 2026-12-02); no credit asked | Instrument samples (orchestral, folk, percussion; WAV and SFZ, 3 GB and 5 GB), not effects. Record the release and file in provenance. The paid VSCO 2 Pro is a different licence |
 | BBC Sound Effects | Personal, educational, research | Treat as not for games or commercial work |
 | BOOM, A Sound Effect, Sonniss library | Per pack | Reported to bar AI training; read each EULA |
 | OpenGameArt | Per asset | Provenance varies |
