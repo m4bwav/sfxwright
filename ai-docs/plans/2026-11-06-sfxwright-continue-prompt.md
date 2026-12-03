@@ -8,7 +8,7 @@ Read `sfxwright/ai-docs/HANDOFF.md`, `ai-docs/log.md`, `ai-docs/decisions/`, bot
 
 ## Check every session
 
-- New books: compare `books/` and `<books folder>/Unorganized` by file name with `books/sfx-wanted-books.md`. Distill any new or approved one by `books/plugin-learnings/INDEX.md`. Never look for or download copies.
+- New books: check the books folder Mark names for this session (ask, or read the git-ignored local file ai-docs/books/local-paths.md if present) against `books/sfx-wanted-books.md` by title. Distill any new or approved one by `books/plugin-learnings/INDEX.md`. Never look for or download copies.
 - Open listening or decision pages: `python askwright/skills/askwright/scripts/ask.py read <page>`; if down, `serve --detach`.
 - New `ai-sfx` beat leads: `python everscout/scripts/everscout.py leads --beat ai-sfx --since <the date HANDOFF.md was updated>` (`--since` is required).
 
