@@ -71,3 +71,11 @@ if __name__ == "__main__":
     print("band dB foam 0.0 [20-200, 200-1k, 1-4k, 4-11k]: %s" % ", ".join("%.1f" % v for v in r["foam0_bands_db"]))
     print("low minus 4-11k dB: %.1f (need >= 15)" % (r["bands_db"][0] - r["bands_db"][3]))
     print("foam delta 1-4k dB: %.1f (need >= 6)" % r["foam_delta_1k_4k_db"])
+
+
+class SeaBadInput(unittest.TestCase):
+    def test_rejects_bad_sea_state(self):
+        import random
+        for kw in ({"seconds": 0}, {"tp": -1}, {"foam": 2}):
+            with self.assertRaises(ValueError):
+                S.sea(8000, random.Random(1), **kw)

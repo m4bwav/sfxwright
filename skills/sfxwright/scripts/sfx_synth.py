@@ -634,9 +634,10 @@ def _vnoise(x, salt):
 
 def sea(sr, rng, seconds=30.0, hs=2.0, tp=7.3, wind=10.0, foam=0.1):
     """Sea from a sea state: a brown wash gated by a swell at the peak period tp (s), whitecap hiss by foam (0..1), wind U10 (m/s)."""
-    n = int(seconds * sr)
+    if not seconds > 0 or not tp > 0 or hs < 0 or wind < 0 or not 0 <= foam <= 1:
+        raise ValueError("sea needs seconds > 0, tp > 0, hs >= 0, wind >= 0 and foam in 0..1")
+    n = max(1, int(seconds * sr))
     wn = max(0.0, min(1.0, (wind - 2.0) / 23.0))
-    foam = max(0.0, min(1.0, foam))
     salt = rng.random()
     step = max(1, sr // 200)  # control curves at 200 Hz, held between
     swell, hissgate = [], []
