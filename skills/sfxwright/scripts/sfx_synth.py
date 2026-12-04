@@ -716,10 +716,50 @@ def sea(sr, rng, seconds=30.0, hs=2.0, tp=7.3, wind=10.0, foam=0.1):
     return _finish(out, sr, fade_ms=500, attack_ms=500)
 
 
+# harvestwright: claude-of-duty https://github.com/Leonxlnx/claude-of-duty tier A 2026-12-04
+def gunshot(sr, rng, enclosure=0.3, distance=0.0, pitch=1.0):
+    """Gunshot: a band-passed noise crack falling 2.4 to 0.7 kHz, a falling sine body, the action click 8 ms later, and a reflected tail whose length and density follow enclosure (0 open street, 1 small room); distance (0..1) takes the crack away first."""
+    if not 0 <= enclosure <= 1 or not 0 <= distance <= 1 or not pitch > 0:
+        raise ValueError("gunshot needs enclosure and distance in 0..1 and pitch > 0")
+    tail_s = 0.45 + 1.55 * enclosure
+    n = int((0.25 + tail_s) * sr)
+    cn = int(0.09 * sr)  # crack: noise through a band-pass swept down, 0.6 ms rise, about 75 ms fall
+    raw, crack = _noise(cn, rng), []
+    for i in range(0, cn, 64):
+        f = min(1.0, i / (0.06 * sr))
+        hz = 2400 * pitch * (700 / 2400) ** f
+        seg = _bp(raw[i:i + 64], hz, 0.9, sr)
+        crack.extend(seg)
+    crack = [v * min(1.0, i / (0.0006 * sr)) * math.exp(-i / (0.018 * sr)) for i, v in enumerate(crack)]
+    bn, ph, body = int(0.2 * sr), 0.0, []
+    for i in range(bn):  # body: the pressure wave as a sine falling 320 to 58 Hz
+        t = i / sr
+        ph += 2 * math.pi * max(58.0, 320 * pitch * (58 / (320 * pitch)) ** min(1.0, t / 0.11)) / sr
+        body.append(math.sin(ph) * min(1.0, i / (0.001 * sr)) * math.exp(-t / 0.035))
+    mech = _hp(_hp([v * math.exp(-i / (0.012 * sr)) for i, v in enumerate(_noise(int(0.07 * sr), rng))], 2600, sr), 2600, sr)
+    tn = int(tail_s * sr)  # tail: denser and darker with enclosure; open air gets a late far-wall slap instead
+    bright = 4200 - 2600 * enclosure
+    tail, y = [], 0.0
+    a = 1 - math.exp(-2 * math.pi * bright / sr)
+    for i in range(tn):
+        f = i / tn
+        y += a * (rng.uniform(-1, 1) - y)
+        tail.append(y * (1 - f) ** (2.6 - 1.2 * enclosure))
+    top = max(abs(v) for v in tail) or 1.0
+    tail = [v / top for v in tail]
+    near = 1 - distance
+    parts = [(0.9 * near ** 2, 0, crack), (0.7 * (0.4 + 0.6 * near), 0, _lp(body, 900 - 600 * distance, sr)),
+             (0.18 * near, int(0.008 * sr), mech),
+             (0.12 + 0.35 * enclosure + 0.2 * distance, int((0.004 + 0.012 * (1 - enclosure)) * sr), tail)]
+    if enclosure < 0.5:
+        parts.append((0.25 * (1 - 2 * enclosure), int(0.09 * sr), _lp(crack, 1200, sr)))
+    return _finish(_mix(n, *parts), sr, fade_ms=40, attack_ms=0.05)
+
+
 RECIPES = {"shaker": shaker, "modal": modal, "footstep": footstep, "click": click, "switch": switch, "beep": beep, "wind": wind,
            "fire": fire, "explosion": explosion, "whoosh": whoosh, "creak": creak, "retro": retro,
            "bubbles": bubbles, "rain": rain, "motor": motor, "cricket": cricket, "pluck": pluck, "ir": ir, "granular": granular,
-           "sea": sea}
+           "sea": sea, "gunshot": gunshot}
 
 
 # harvestwright: earshot https://github.com/Leonxlnx/earshot tier A 2026-12-03
@@ -738,6 +778,10 @@ ASK_RULES = [
     ("wind", {"wind", "windy", "gust", "gusts", "howling", "breeze", "gale"}, {}, {"gentle": {"breeze": True}}),
     ("sea", {"sea", "ocean", "surf", "waves", "wave", "shore", "beach", "seaside"}, {}, {}),
     ("fire", {"fire", "campfire", "bonfire", "fireplace", "crackle", "crackling"}, {}, {}),
+    ("gunshot", {"gunshot", "gunshots", "gunfire", "gun", "rifle", "pistol", "shot", "shots", "shoot", "shooting", "carbine"}, {},
+     {"enclosure": {"room": 0.9, "indoors": 0.9, "inside": 0.9, "corridor": 0.8, "hallway": 0.8, "alley": 0.6,
+                    "street": 0.25, "outdoors": 0.0, "outside": 0.0, "field": 0.0, "open": 0.0},
+      "distance": {"distant": 0.7, "far": 0.7, "faraway": 0.8}}),
     ("explosion", {"explosion", "explode", "blast", "boom", "detonation"}, {}, {}),
     ("bubbles", {"bubble", "bubbles", "bubbling", "boiling", "gurgle"}, {}, {}),
     ("motor", {"motor", "engine", "drill", "fan", "servo"}, {}, {}),
