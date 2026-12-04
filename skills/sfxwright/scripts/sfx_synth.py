@@ -7,6 +7,7 @@ is for a blind listen to decide: see references/routes.md.
 import math
 import inspect
 import random
+import re
 
 
 def _lp(x, hz, sr):
@@ -623,6 +624,71 @@ def ir(sr, rng, seconds=1.2, decay=2.2, bright=9000.0, dark=600.0):
 RECIPES = {"shaker": shaker, "modal": modal, "footstep": footstep, "click": click, "switch": switch, "beep": beep, "wind": wind,
            "fire": fire, "explosion": explosion, "whoosh": whoosh, "creak": creak, "retro": retro,
            "bubbles": bubbles, "rain": rain, "motor": motor, "cricket": cricket, "pluck": pluck, "ir": ir, "granular": granular}
+
+
+# harvestwright: earshot https://github.com/Leonxlnx/earshot tier A 2026-12-03
+# Plain words to a recipe: a small table written fresh from our own recipes (idea only, no vocabulary copied).
+# Each rule: recipe, trigger words, fixed params, and {param: {word: value}} picked from the words.
+ASK_RULES = [
+    ("rain", {"rain", "raining", "rainy", "drizzle", "downpour", "raindrops", "shower"}, {},
+     {"surface": {"roof": "hard", "tin": "hard", "window": "hard", "pavement": "hard", "car": "hard", "street": "hard",
+                  "puddle": "water", "pond": "water", "lake": "water", "river": "water", "sea": "water"}}),
+    ("footstep", {"step", "steps", "footstep", "footsteps", "footfall", "walk", "walking", "run", "running", "sneak", "sneaking"}, {},
+     {"surface": {w: w for w in SURFACES}, "state": {"run": "run", "running": "run", "sneak": "sneak", "sneaking": "sneak"}}),
+    ("retro", {"coin", "pickup", "laser", "jump", "powerup", "blip", "8bit", "chiptune", "arcade"}, {"kind": "coin"},
+     {"kind": {"coin": "coin", "laser": "laser", "jump": "jump", "powerup": "powerup", "blip": "blip"}}),
+    ("creak", {"creak", "creaky", "creaking", "hinge", "squeak"}, {}, {}),
+    ("whoosh", {"whoosh", "swoosh", "swish", "swing", "swipe", "passby"}, {}, {}),
+    ("wind", {"wind", "windy", "gust", "gusts", "howling", "breeze", "gale"}, {}, {"gentle": {"breeze": True}}),
+    ("fire", {"fire", "campfire", "bonfire", "fireplace", "crackle", "crackling"}, {}, {}),
+    ("explosion", {"explosion", "explode", "blast", "boom", "detonation"}, {}, {}),
+    ("bubbles", {"bubble", "bubbles", "bubbling", "boiling", "gurgle"}, {}, {}),
+    ("motor", {"motor", "engine", "drill", "fan", "servo"}, {}, {}),
+    ("cricket", {"cricket", "crickets", "chirping"}, {}, {}),
+    ("switch", {"switch", "toggle", "lightswitch"}, {}, {}),
+    ("beep", {"beep", "beeping", "alarm", "ping", "notification"}, {}, {}),
+    ("click", {"click", "clicking", "tick"}, {}, {}),
+    ("modal", {"hit", "knock", "clink", "clang", "strike", "tap", "bell", "chime", "ding", "bonk"}, {},
+     {"material": {w: w for w in MATERIALS}}),
+]
+# Verbs no recipe can do: say so instead of handing back a struck tone for a shatter.
+ASK_CANNOT = {"break", "breaking", "broke", "broken", "shatter", "shattering", "shatters", "smash", "smashing", "splinter", "tear", "rip"}
+
+
+def ask(words):
+    """Map plain words to (recipe, params). Returns a dict with ok false when nothing fits or a verb is out of reach."""
+    toks = re.findall(r"[a-z0-9]+", words.lower())
+    toks = [t[:-1] if t.endswith("s") and t[:-1] in MATERIALS else t for t in toks]
+    tset = set(toks)
+    best = None
+    for recipe, trig, fixed, picks in ASK_RULES:
+        hit = sorted(tset & trig)
+        chosen = dict(fixed)
+        used = list(hit)
+        for param, table in picks.items():
+            for t in toks:
+                if t in table:
+                    chosen[param] = table[t]
+                    used.append(t)
+                    break
+        if recipe == "modal" and not hit and "material" in chosen:
+            hit = []  # a bare material word is not a strike
+        score = len(hit) * 2 + (len(used) - len(hit))
+        if hit and (best is None or score > best[0]):
+            best = (score, recipe, chosen, sorted(set(used)))
+    blocked = sorted(tset & ASK_CANNOT)
+    if blocked:
+        nearest = None
+        if best:
+            nearest = {"recipe": best[1], "params": best[2]}
+        else:
+            mat = next((t for t in toks if t in MATERIALS), None)
+            if mat:
+                nearest = {"recipe": "modal", "params": {"material": mat}}
+        return {"ok": False, "error": "no recipe does %r; use gen or a library" % blocked[0], "cannot": blocked, "nearest": nearest}
+    if not best:
+        return {"ok": False, "error": "no recipe fits these words; use gen or a library", "nearest": None}
+    return {"ok": True, "recipe": best[1], "params": best[2], "matched": best[3]}
 
 
 def describe():
