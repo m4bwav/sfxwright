@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.6, 2026-12-03
+
+`synth --ask "<words>"`: a small word table in `sfx_synth.py` (`ASK_RULES`) maps plain words to one of our recipes and its params, and prints `{ok, recipe, params, matched}`. With `--out` it renders as `synth` would. When no rule fits, or the words ask for something no recipe can do (break, shatter, smash), it prints `ok: false` with a `nearest` hint and exits 2, so the agent moves to `gen`. Before: the agent picked recipe and params by hand, and "glass breaking" quietly became a struck glass tone. Tests in `tests/test_synth_ask.py`. Held-out, run last: "rain on a tin roof" gives rain surface=hard. Because: harvest of earshot (Leon Lin, MIT, https://github.com/Leonxlnx/earshot), whose front door routes plain words to a sound family. Idea only: the table is written fresh from our own recipes; no earshot code, catalogue or vocabulary copied.
+
 ## 0.2.5, 2026-12-02
 
 rights.md gains a row for VSCO 2 Community Edition and VCSL (Versilian Studios): both CC0 1.0, read from their LICENSE files on GitHub, instrument samples not effects. RESEARCH.md turns the 2026-11-28 unverified lead into a verified entry and adds a note on mixer snapshots (one saved mix per game state, from Oxygen Not Included's FMOD banks). No code change. Because: harvest leftovers (lo-sfx-cc0; oni-adaptive-audio owed note).

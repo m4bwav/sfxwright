@@ -53,7 +53,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sfx_audio as A  # noqa: E402
 import sfx_synth as S  # noqa: E402
 
-VERSION = "0.2.5"
+VERSION = "0.2.6"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")
@@ -486,6 +486,20 @@ def cmd_gen(a):
 
 
 def cmd_synth(a):
+    # harvestwright: earshot https://github.com/Leonxlnx/earshot tier A 2026-12-03
+    if a.ask:
+        pick = S.ask(a.ask)
+        if not pick["ok"]:
+            pick["exit"] = 2
+            return pick
+        if not a.out:
+            return pick
+        a.recipe, a.param = pick["recipe"], ["%s=%s" % kv for kv in pick["params"].items()]
+        res = cmd_synth(argparse.Namespace(**dict(vars(a), ask=None)))
+        res.update({k: pick[k] for k in ("recipe", "params", "matched")})
+        return res
+    if not a.recipe:
+        raise Fail("synth needs a recipe or --ask")
     if a.recipe == "list":
         return {"ok": True, "recipes": S.describe()}
     if not a.out:
@@ -499,6 +513,8 @@ def cmd_synth(a):
             params[k] = v
         if k in ("beans", "shakes") and k in params:
             params[k] = int(params[k])
+        if v in ("True", "False"):
+            params[k] = v == "True"
     outp = Path(a.out)
     files = []
     for i in range(a.takes):
@@ -1786,7 +1802,8 @@ def build_parser():
     c.add_argument("--variations", type=int, default=3)
     c.add_argument("--budget", type=int)
     c = add("synth", cmd_synth)
-    c.add_argument("recipe")
+    c.add_argument("recipe", nargs="?")
+    c.add_argument("--ask", help="plain words; prints the recipe and params that fit, or ok false and exit 2 (then use gen)")
     c.add_argument("--out", help="a .wav file for one take, or a folder")
     c.add_argument("--name")
     c.add_argument("--takes", type=int, default=1)
@@ -1977,7 +1994,7 @@ def main(argv=None):
     if res is not None:
         print(json.dumps(res, ensure_ascii=True))
         if not res.get("ok", True):
-            return 1
+            return res.get("exit", 1)
     return 0
 
 
