@@ -5,6 +5,7 @@ from notes; no patches are ported. Retro recipes are a small original take on th
 is for a blind listen to decide: see references/routes.md.
 """
 # harvestwright: open-water https://github.com/Leonxlnx/open-water tier - 2026-12-04
+# harvestwright: procedural-fire https://github.com/Leonxlnx/procedural-fire tier - 2026-12-04
 import math
 import inspect
 import random
@@ -310,8 +311,19 @@ def wind(sr, rng, seconds=8.0, strength=0.5, gentle=False, colour="white"):
     return _finish(out, sr, fade_ms=200, attack_ms=200)
 
 
-def fire(sr, rng, seconds=6.0, crackle=9.0):
-    """Hiss, lapping and crackle events (after Farnell's fire breakdown)."""
+def fire(sr, rng, seconds=6.0, crackle=9.0, broadband=0.3, sizes="powerlaw", cluster=0.0):
+    """Hiss, lapping and crackle events (after Farnell's fire breakdown).
+
+    broadband: share of each crackle that is raw noise, so crackles hit every band at once (0 is the 0.3.0 sound).
+    sizes: powerlaw draws crackle energy from a truncated Pareto (b 1.6 over 20 dB, amplitude E^0.4); uniform is the old draw.
+    cluster: Hawkes branching ratio (mean children per crackle, 70 ms kernel); 0 is a plain Poisson stream.
+    """
+    if not 0 <= broadband <= 1:
+        raise ValueError("broadband must be 0..1")
+    if sizes not in ("powerlaw", "uniform"):
+        raise ValueError("sizes must be powerlaw or uniform")
+    if not 0 <= cluster < 1:
+        raise ValueError("cluster must be 0..1 (below 1)")
     n = int(seconds * sr)
     w = _noise(n, rng)
     mod = _lp(_noise(n, rng), 40, sr)
@@ -321,13 +333,50 @@ def fire(sr, rng, seconds=6.0, crackle=9.0):
     top = max(abs(v) for v in lap) or 1.0
     lap = [max(-0.8, min(0.8, 1.6 * v / top)) for v in lap]
     events = []
-    t = 0.0
-    while t < seconds:
-        t += rng.expovariate(crackle)
+    emax = 100.0  # 20 dB energy range
+
+    def crack_at(t):
         size = int(sr * rng.uniform(0.004, 0.03))
         hz = math.exp(rng.uniform(math.log(600), math.log(9000)))
         burst = [rng.uniform(-1, 1) * (1 - i / size) ** 2 for i in range(size)]
-        events.append((rng.uniform(0.2, 1.0) ** 2, int(t * sr), _bp(burst, hz, 2.5, sr)))
+        if sizes == "powerlaw":
+            e = (1 - rng.random() * (1 - emax ** -0.6)) ** (-1 / 0.6)
+            gain = (e / emax) ** 0.4
+        else:
+            gain = rng.uniform(0.2, 1.0) ** 2
+        band = _bp(burst, hz, 2.5, sr)
+        if broadband:
+            bt = max(abs(v) for v in band) or 1.0
+            band = [(1 - broadband) * band[j] / bt + broadband * burst[j] for j in range(size)]
+        events.append((gain, int(t * sr), band))
+
+    t = 0.0
+    if not cluster:  # same draw order as 0.3.0, so broadband=0 sizes=uniform renders the old sound exactly
+        while t < seconds:
+            t += rng.expovariate(crackle)
+            crack_at(t)
+    else:  # Hawkes: immigrants at crackle*(1-cluster), each sets off Poisson(cluster) children ~70 ms later
+        times = []
+        while True:
+            t += rng.expovariate(crackle * (1 - cluster))
+            if t >= seconds:
+                break
+            times.append(t)
+        i = 0
+        while i < len(times):
+            k, p = 0, math.exp(-cluster)
+            u, c = rng.random(), p
+            while u > c and k < 8:
+                k += 1
+                p *= cluster / k
+                c += p
+            for _ in range(k):
+                tc = times[i] + rng.expovariate(1 / 0.07)
+                if tc < seconds:
+                    times.append(tc)
+            i += 1
+        for t in sorted(times):
+            crack_at(t)
     top = 1.0
     crack = _mix(n, *events)
     tc = max(abs(v) for v in crack) or top
