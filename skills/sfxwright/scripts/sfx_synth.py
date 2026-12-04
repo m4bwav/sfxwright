@@ -4,6 +4,7 @@ The physical models follow published descriptions (Cook, Real Sound Synthesis; F
 from notes; no patches are ported. Retro recipes are a small original take on the sfxr idea. How good each one sounds
 is for a blind listen to decide: see references/routes.md.
 """
+# harvestwright: open-water https://github.com/Leonxlnx/open-water tier - 2026-12-04
 import math
 import inspect
 import random
@@ -621,9 +622,55 @@ def ir(sr, rng, seconds=1.2, decay=2.2, bright=9000.0, dark=600.0):
     return _finish(out, sr, peak=0.7, fade_ms=4.0, attack_ms=0.2)
 
 
+# harvestwright: open-water https://github.com/Leonxlnx/open-water tier - 2026-12-04
+def _vnoise(x, salt):
+    """Smooth value noise in 0..1, one random value per integer, smoothstep between."""
+    i = math.floor(x)
+    f = x - i
+    u = f * f * (3 - 2 * f)
+    h = lambda k: random.Random("%s:%d" % (salt, k)).random()
+    return h(i) * (1 - u) + h(i + 1) * u
+
+
+def sea(sr, rng, seconds=30.0, hs=2.0, tp=7.3, wind=10.0, foam=0.1):
+    """Sea from a sea state: a brown wash gated by a swell at the peak period tp (s), whitecap hiss by foam (0..1), wind U10 (m/s)."""
+    if not seconds > 0 or not tp > 0 or hs < 0 or wind < 0 or not 0 <= foam <= 1:
+        raise ValueError("sea needs seconds > 0, tp > 0, hs >= 0, wind >= 0 and foam in 0..1")
+    n = max(1, int(seconds * sr))
+    wn = max(0.0, min(1.0, (wind - 2.0) / 23.0))
+    salt = rng.random()
+    step = max(1, sr // 200)  # control curves at 200 Hz, held between
+    swell, hissgate = [], []
+    for k in range(n // step + 2):
+        t = k * step / sr
+        warp = 3.0 * _vnoise(t / (tp * 3), salt)
+        sw = 0.55 + 0.45 * (0.5 + 0.5 * math.sin(2 * math.pi * t / tp + warp)) ** 2
+        sw *= 0.6 + 0.6 * _vnoise(t / (tp * 4) + 11, salt)
+        swell.append(sw)
+        hissgate.append(0.4 + 0.9 * sw * _vnoise(t * 0.9 + 5, salt))
+    brown = _hp(_coloured(n, rng, "brown"), 20, sr)
+    cut = 260 + 900 * wn
+    wash = _lp(_lp(brown, cut, sr), cut, sr)
+    top = max(abs(v) for v in wash) or 1.0
+    size = 0.7 + 0.15 * min(hs, 6.0)
+    hiss = _hp(_hp(_noise(n, rng), 900, sr), 900, sr)
+    hi = 1800 + 2600 * wn
+    for _ in range(4):
+        hiss = _lp(hiss, hi, sr)
+    hl = (0.004 + 0.9 * math.sqrt(foam)) * 0.5
+    air = _bp(_coloured(n, rng, "pink"), 320 + 700 * wn, 0.8, sr)
+    al = (0.008 + 0.32 * wn ** 1.7) * 0.05
+    out = []
+    for i in range(n):
+        k = i // step
+        out.append(wash[i] / top * 0.4 * size * swell[k] + hiss[i] * hl * hissgate[k] + air[i] * al)
+    return _finish(out, sr, fade_ms=500, attack_ms=500)
+
+
 RECIPES = {"shaker": shaker, "modal": modal, "footstep": footstep, "click": click, "switch": switch, "beep": beep, "wind": wind,
            "fire": fire, "explosion": explosion, "whoosh": whoosh, "creak": creak, "retro": retro,
-           "bubbles": bubbles, "rain": rain, "motor": motor, "cricket": cricket, "pluck": pluck, "ir": ir, "granular": granular}
+           "bubbles": bubbles, "rain": rain, "motor": motor, "cricket": cricket, "pluck": pluck, "ir": ir, "granular": granular,
+           "sea": sea}
 
 
 # harvestwright: earshot https://github.com/Leonxlnx/earshot tier A 2026-12-03
@@ -640,6 +687,7 @@ ASK_RULES = [
     ("creak", {"creak", "creaky", "creaking", "hinge", "squeak"}, {}, {}),
     ("whoosh", {"whoosh", "swoosh", "swish", "swing", "swipe", "passby"}, {}, {}),
     ("wind", {"wind", "windy", "gust", "gusts", "howling", "breeze", "gale"}, {}, {"gentle": {"breeze": True}}),
+    ("sea", {"sea", "ocean", "surf", "waves", "wave", "shore", "beach", "seaside"}, {}, {}),
     ("fire", {"fire", "campfire", "bonfire", "fireplace", "crackle", "crackling"}, {}, {}),
     ("explosion", {"explosion", "explode", "blast", "boom", "detonation"}, {}, {}),
     ("bubbles", {"bubble", "bubbles", "bubbling", "boiling", "gurgle"}, {}, {}),
