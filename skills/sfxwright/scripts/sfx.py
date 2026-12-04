@@ -53,7 +53,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sfx_audio as A  # noqa: E402
 import sfx_synth as S  # noqa: E402
 
-VERSION = "0.2.6"
+VERSION = "0.3.0"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")
@@ -505,6 +505,9 @@ def cmd_synth(a):
     if not a.out:
         raise Fail("synth needs --out")
     params = {}
+    for k in ("hs", "tp", "wind", "foam", "seconds"):  # sea-state flags, mainly for `synth sea`
+        if getattr(a, k, None) is not None:
+            params[k] = getattr(a, k)
     for kv in a.param or []:
         k, _, v = kv.partition("=")
         try:
@@ -1810,6 +1813,8 @@ def build_parser():
     c.add_argument("--seed", type=int, default=1)
     c.add_argument("--sr", type=int, default=44100)
     c.add_argument("--param", action="append", help="name=value for the recipe")
+    for k, h in (("hs", "sea: significant wave height m"), ("tp", "sea: peak period s"), ("wind", "sea: wind U10 m/s"), ("foam", "sea: whitecap cover 0..1"), ("seconds", "length s")):
+        c.add_argument("--" + k, type=float, help=h)
     c = add("gen", cmd_gen)
     c.add_argument("prompt")
     c.add_argument("--seconds", type=float, default=3.0)
