@@ -6,6 +6,7 @@ is for a blind listen to decide: see references/routes.md.
 """
 # harvestwright: open-water https://github.com/Leonxlnx/open-water tier - 2026-12-04
 # harvestwright: procedural-fire https://github.com/Leonxlnx/procedural-fire tier - 2026-12-04
+# harvestwright: claude-of-duty https://github.com/Leonxlnx/claude-of-duty tier A 2026-12-04
 import math
 import inspect
 import random
