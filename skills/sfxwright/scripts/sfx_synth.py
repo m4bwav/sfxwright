@@ -7,6 +7,7 @@ is for a blind listen to decide: see references/routes.md.
 # harvestwright: open-water https://github.com/Leonxlnx/open-water tier - 2026-12-04
 # harvestwright: procedural-fire https://github.com/Leonxlnx/procedural-fire tier - 2026-12-04
 # harvestwright: claude-of-duty https://github.com/Leonxlnx/claude-of-duty tier A 2026-12-04
+# harvestwright: merge-conflict https://github.com/Leonxlnx/merge-conflict tier - 2026-12-04
 import math
 import inspect
 import random
@@ -757,10 +758,40 @@ def gunshot(sr, rng, enclosure=0.3, distance=0.0, pitch=1.0):
     return _finish(_mix(n, *parts), sr, fade_ms=40, attack_ms=0.05)
 
 
+def impact(sr, rng, size=1.0, crack=0.5):
+    """Body impact or melee hit: a sine thump gliding down toward 42 Hz, a triangle knock 380 to 120 Hz, a high-passed noise crack, and a low boom above size 0.8; bigger is deeper, longer and louder."""
+    if not 0.3 <= size <= 2.5 or not 0 <= crack <= 1:
+        raise ValueError("impact needs size in 0.3..2.5 and crack in 0..1")
+    tail = 0.03 * size  # thump decay constant, s
+    n = int((0.12 + 12 * tail) * sr)
+    f0 = 150 / (0.6 + 0.4 * size)  # bigger starts lower
+    ph, thump = 0.0, []
+    for i in range(n):
+        t = i / sr
+        ph += 2 * math.pi * (42 + (f0 - 42) * math.exp(-t / 0.04)) / sr
+        thump.append(math.sin(ph) * math.exp(-t / tail))
+    kn, ph, knock = int(0.09 * sr), 0.0, []
+    for i in range(kn):
+        t = i / sr
+        ph += (380 * (120 / 380) ** min(1.0, t / 0.06)) / sr
+        knock.append((4 * abs(ph % 1 - 0.5) - 1) * math.exp(-t / 0.018))
+    cn = int(0.05 * sr)
+    burst = _hp(_hp([v * math.exp(-i / (0.009 * sr)) for i, v in enumerate(_noise(cn, rng))], 1700, sr), 1700, sr)
+    parts = [(1.0, 0, thump), (0.45 / size ** 0.5, 0, knock), (0.5 * crack / size ** 0.5, 0, burst)]
+    if size > 0.8:
+        bn, ph, boom = int(12 * tail * sr), 0.0, []
+        for i in range(bn):
+            t = i / sr
+            ph += 2 * math.pi * (30 + 32 * math.exp(-t / 0.08)) / sr
+            boom.append(math.sin(ph) * min(1.0, i / (0.004 * sr)) * math.exp(-t / (1.6 * tail)))
+        parts.append((0.6 * (size - 0.8), int(0.003 * sr), boom))
+    return _finish(_mix(n, *parts), sr, peak=0.4 + 0.2 * size / 2.5, fade_ms=20, attack_ms=0.3)
+
+
 RECIPES = {"shaker": shaker, "modal": modal, "footstep": footstep, "click": click, "switch": switch, "beep": beep, "wind": wind,
            "fire": fire, "explosion": explosion, "whoosh": whoosh, "creak": creak, "retro": retro,
            "bubbles": bubbles, "rain": rain, "motor": motor, "cricket": cricket, "pluck": pluck, "ir": ir, "granular": granular,
-           "sea": sea, "gunshot": gunshot}
+           "sea": sea, "gunshot": gunshot, "impact": impact}
 
 
 # harvestwright: earshot https://github.com/Leonxlnx/earshot tier A 2026-12-03
@@ -790,6 +821,8 @@ ASK_RULES = [
     ("switch", {"switch", "toggle", "lightswitch"}, {}, {}),
     ("beep", {"beep", "beeping", "alarm", "ping", "notification"}, {}, {}),
     ("click", {"click", "clicking", "tick"}, {}, {}),
+    ("impact", {"punch", "punches", "kick", "kicks", "smack", "melee", "impact", "impacts", "thud", "slug"}, {},
+     {"size": {"heavy": 2.0, "big": 1.8, "huge": 2.4, "hard": 1.6, "light": 0.5, "small": 0.5, "soft": 0.6, "quick": 0.6}}),
     ("modal", {"hit", "knock", "clink", "clang", "strike", "tap", "bell", "chime", "ding", "bonk"}, {},
      {"material": {w: w for w in MATERIALS}}),
 ]

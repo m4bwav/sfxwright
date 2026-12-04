@@ -9,7 +9,7 @@ AI sound effects tend to fail in the same ways: a 3 second request returns 1.6 s
 ## What you get
 
 - **A sound list.** A brief, shot list or game event list becomes `sounds.json`: event, layers, variations, length, format, route and status. Other plugins read that file.
-- **Sounds with no model.** `sfx.py synth` renders footsteps, struck objects, UI clicks, wind, fire, explosions, gunshots, creaks and retro sounds. No GPU, no download, no licence question.
+- **Sounds with no model.** `sfx.py synth` renders footsteps, struck objects, UI clicks, wind, fire, explosions, gunshots, body hits, creaks and retro sounds. No GPU, no download, no licence question.
 - **Your ComfyUI, if you have one.** `sfx.py gen` reads what a server offers and runs Stable Audio 3 or Stable Audio Open. With no server it writes the workflow to hand over.
 - **Edits by script.** Trim, fade, pitch, stretch, reverse, convolve, layer, variation sets, footstep sequences, seamless loops, placing on a timeline by sync point.
 - **Measured checks.**
