@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1, 2026-12-05
+
+- The size budget counts only what an agent reads. The installed-folder KB row is now "readable markdown in skills/, KB" (.md and .txt under skills/, evals and fixtures excluded; green 125, yellow 200, 96 KB today). Raw installed size, tracked repository size and the largest file under skills/ are info rows: printed, never yellow, red only past an accident ceiling (installed 5 MB, repository 20 MB, any file under skills/ 1 MB). No skill content changed.
+
 ## 0.6.0, 2026-12-04
 
 `synth impact --param size=1.0 --param crack=0.5 --out hit.wav`: a new recipe for a body impact or melee hit. A sine thump gliding down toward 42 Hz that starts lower as size grows, a triangle knock swept 380 to 120 Hz over 60 ms, a 50 ms noise burst high-passed at 1.7 kHz scaled by `crack`, and a low boom from 62 to 30 Hz above size 0.8. A bigger size gives a longer tail, more low end and a louder peak. `synth --ask` now routes punch, kick, smack, melee, impact and thud to it and reads heavy, big, hard, light and small as size; plain "hit" still goes to `modal`. Before, "heavy punch impact" found no recipe and "hit" gave a modal wood tick. Measured at 32 kHz on held-out seed 7: modal wood took 0.04 s to fall 40 dB with a low share (energy under a 200 Hz one-pole) of 0.62; impact size 2.0 takes 0.335 s with a low share of 0.90. Tests in `tests/test_impact.py`, tuned on seeds 1 to 3. Because: harvest of Leonxlnx/merge-conflict (no licence, so only the idea from notes; no code read or copied), whose fighting game layers a falling thump, a knock, a crack and a sub boom. Not heard in a blind listen yet.
