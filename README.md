@@ -6,6 +6,26 @@ Sound effects for games, films, video and apps, planned on disk, checked by meas
 
 AI sound effects tend to fail in the same ways: a 3 second request returns 1.6 seconds and silence, one footstep gets machine-gunned, a loop clicks, and six months later nobody can say whether a file may ship. sfxwright is a skill for AI coding agents, plus a small standard-library script, that handles those parts. Your ear still decides what sounds good.
 
+## Hear it
+
+Four sounds from `sfx.py synth`, made with no model and no download. Each video is the sound over its waveform; press play with audio on.
+
+**Explosion**: `sfx.py synth explosion --seed 7`
+
+https://github.com/user-attachments/assets/da621fbd-453f-4d5a-9d33-862afd95772b
+
+**Fire**: `sfx.py synth fire --seed 7 --seconds 6`
+
+https://github.com/user-attachments/assets/4b341a5b-cdb1-4a71-aa22-db5ce1f74292
+
+**Sea** with 2 m waves and a 12 m/s wind: `sfx.py synth sea --seed 7 --seconds 8 --hs 2 --wind 12`
+
+https://github.com/user-attachments/assets/5b7c935d-46ba-402b-8a85-c0ff837016d3
+
+**Retro blip**: `sfx.py synth retro --seed 7`
+
+https://github.com/user-attachments/assets/cc424da2-498a-4733-a809-f0cf3b3d1c3c
+
 ## What you get
 
 - **A sound list.** A brief, shot list or game event list becomes `sounds.json`: event, layers, variations, length, format, route and status. Other plugins read that file.
