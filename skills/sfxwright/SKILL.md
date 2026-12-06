@@ -73,6 +73,8 @@ Numbers cannot say whether a sound suits its picture or a set reads as one objec
 
 `SFX doc sounds.json --kind cue|impl|credits`, then `SFX ship sounds.json`. Report BLOCKED, CHECK or CLEAR with the reasons, attribution owed and store disclosure. It is a record, not legal advice.
 
+Demo sounds on a GitHub README or wiki: MP4 over a waveform, uploaded as an attachment, per wikiwright's [audio-players.md](https://github.com/m4bwav/wikiwright/blob/master/skills/wikiwright/references/audio-players.md).
+
 ## Output
 
 The route, the list path, flags per batch, what was heard and by whom, and the `ship` answer when anything is going out.
