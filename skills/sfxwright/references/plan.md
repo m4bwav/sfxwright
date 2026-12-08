@@ -34,6 +34,9 @@ The brief needs character, weight shift, shoe and exact surface. For the player 
 
 One low cloth track following movement; special garments apart. Excess gets cut, so keep it quiet. In a mixed prop layer, metal leads by accident: read each layer's peak.
 
+Work foley one kind at a time through the cut, scene by scene, not sound by sound: a footsteps pass with shoes picked per character, then a props pass for what the actors handle, then a cloth pass. For a record route, add the sounds to the list in that order, so `record-sheet` prints them by pass. A foley stage records interiors on a close and a room microphone and balances the two for perspective, and exteriors on the close microphone alone: the direct-to-room balance of [Force and distance](#force-and-distance). Body, "Foley 101: A Crash Course" (SoundGirls, 2019): one foley mixer's account of her studio, no measurements.
+<!-- harvestwright: foley-101 https://soundgirls.org/foley-101-a-crash-course/ tier - 2026-12-07 -->
+
 ## Force and distance
 
 - **Louder is brighter:** a force axis must change the spectrum, not only the gain; harder hits have more highs. Check with `set --force` (Boulanger ed., *The Csound Book*, ch. 6).
