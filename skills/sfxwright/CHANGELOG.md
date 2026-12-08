@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2, 2026-12-07
+
+Reference only, from Body, "Foley 101: A Crash Course" (SoundGirls, 2019): `plan.md` Foley and cloth gains foley worked in passes by kind (footsteps, then props, then cloth; list a record route in that order so `record-sheet` prints by pass) and the foley stage microphone split (close plus room for interiors, close alone for exteriors). Because: the post is an introduction, and these two were its only points the references lacked; shoes per character, pitching steps down for weight, sync and the cloth track were already there. One studio's practice, no measurements.
+
 ## 0.6.1, 2026-12-05
 
 - The size budget counts only what an agent reads. The installed-folder KB row is now "readable markdown in skills/, KB" (.md and .txt under skills/, evals and fixtures excluded; green 125, yellow 200, 96 KB today). Raw installed size, tracked repository size and the largest file under skills/ are info rows: printed, never yellow, red only past an accident ceiling (installed 5 MB, repository 20 MB, any file under skills/ 1 MB). No skill content changed.
