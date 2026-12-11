@@ -29,7 +29,7 @@ https://github.com/user-attachments/assets/cc424da2-498a-4733-a809-f0cf3b3d1c3c
 ## What you get
 
 - **A sound list.** A brief, shot list or game event list becomes `sounds.json`: event, layers, variations, length, format, route and status. Other plugins read that file.
-- **Sounds with no model.** `sfx.py synth` renders footsteps, struck objects, UI clicks, wind, fire, explosions, gunshots, body hits, creaks and retro sounds. No GPU, no download, no licence question.
+- **Sounds with no model.** `sfx.py synth` renders footsteps, struck objects, UI clicks, wind, fire, explosions, gunshots, body hits, breaking glass, sword and bat swings, creaks and retro sounds. No GPU, no download, no licence question.
 - **Your ComfyUI, if you have one** ([how to install](https://github.com/m4bwav/sfxwright/wiki/Install-ComfyUI)). `sfx.py gen` reads what a server offers and runs Stable Audio 3 or Stable Audio Open. With no server it writes the workflow to hand over.
 - **Edits by script.** Trim, fade, pitch, stretch, reverse, convolve, layer, variation sets, footstep sequences, seamless loops, placing on a timeline by sync point.
 - **Measured checks.**

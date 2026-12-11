@@ -1,7 +1,7 @@
 """Procedural sound recipes for sfxwright. Standard library only, deterministic for a seed, no model and no licence question.
 
-The physical models follow published descriptions (Cook, Real Sound Synthesis; Farnell, Designing Sound), written fresh
-from notes; no patches are ported. Retro recipes are a small original take on the sfxr idea. How good each one sounds
+The physical models follow published descriptions (Cook, Real Sound Synthesis; Farnell, Designing Sound; for shatter
+Warren and Verbrugge 1984; for swing Selfridge, Moffat and Reiss 2017), written fresh from notes; no patches are ported. Retro recipes are a small original take on the sfxr idea. How good each one sounds
 is for a blind listen to decide: see references/routes.md.
 """
 # harvestwright: open-water https://github.com/Leonxlnx/open-water tier - 2026-12-04
@@ -788,10 +788,126 @@ def impact(sr, rng, size=1.0, crack=0.5):
     return _finish(_mix(n, *parts), sr, peak=0.4 + 0.2 * size / 2.5, fade_ms=20, attack_ms=0.3)
 
 
+def _powerlaw(rng, b=1.45, span=100.0):
+    """One draw in 1/span..1 from a truncated power law p(E) ~ E^-b."""
+    k = b - 1
+    return (1 - rng.random() * (1 - span ** -k)) ** (-1 / k) / span
+
+
+def shatter(sr, rng, material="glass", size=1.0, pieces=12, burst=1.0):
+    """Something brittle breaking: a rupture burst, then each piece bouncing on its own shrinking pulse train; material as in modal, size 0.3-3 scales pitch and spread, pieces 1-60, burst 0-1.
+
+    Breaking reads as several damped bounce trains at once, each with its own period and damping, where one
+    train alone reads as a bounce (Warren and Verbrugge 1984, J. Exp. Psychol. HPP 10(5), 704-712). Piece
+    energies follow a power law, exponent 1.45 over 20 dB (Houle and Sethna 1996 measured 1.3 to 1.6 on
+    crumpling clicks; borrowed here for fragments). A smaller piece rings higher and shorter. pieces=1 is a bounce.
+    """
+    modes = MATERIALS.get(material)
+    if not modes:
+        raise ValueError("material must be one of " + ", ".join(sorted(MATERIALS)))
+    pieces = int(pieces)
+    if not 0.3 <= size <= 3 or not 1 <= pieces <= 60 or not 0 <= burst <= 1:
+        raise ValueError("shatter needs size in 0.3..3, pieces in 1..60 and burst in 0..1")
+    longest = max(t for _, t in modes)
+    events = []
+    if pieces > 1:  # the object itself, struck once before it comes apart
+        events.append((0.9, 0, modal(sr, rng, material, hardness=0.9, size=size, seconds=min(0.5, longest * 3 * size + 0.05))))
+    end = 0.0
+    for _ in range(pieces):
+        e = _powerlaw(rng) if pieces > 1 else 1.0
+        psize = size * (0.22 + 0.6 * e ** (1 / 3.0))  # a piece's length goes with the cube root of its share
+        ring_s = min(0.4, longest * psize + 0.02)  # a piece lying on the floor is damped: one T60 and no more
+        ring = modal(sr, rng, material, hardness=0.85, size=psize, seconds=ring_s)
+        amp = e ** 0.4
+        t = rng.uniform(0.02, 0.22) * size ** 0.5 if pieces > 1 else 0.0  # the fall before its first landing
+        gap = rng.uniform(0.05, 0.2) * (0.5 + 0.5 * e ** 0.25) * size ** 0.5
+        rest = rng.uniform(0.45, 0.78)  # restitution: each bounce is this much shorter and softer
+        while gap > 0.004 and amp > 0.01:
+            events.append((amp, int(t * sr), ring))
+            end = max(end, t + ring_s)
+            t += gap * rng.uniform(0.94, 1.06)
+            gap *= rest
+            amp *= rest
+    n = int((end + 0.02) * sr)
+    if burst and pieces > 1:  # about 50 ms of bright noise as the rupture
+        bn = int(0.05 * sr)
+        crack = _hp([v * min(1.0, i / (0.001 * sr)) * math.exp(-i / (0.012 * sr)) for i, v in enumerate(_noise(bn, rng))], 2500 / size ** 0.5, sr)
+        top = max(abs(v) for v in crack) or 1.0
+        events.append((0.8 * burst / top, 0, crack))
+    return _finish(_mix(n, *events), sr, fade_ms=10, attack_ms=0.05)
+
+
+def swing(sr, rng, seconds=0.45, speed=30.0, thickness=0.008, length=0.9, wake=0.2):
+    """A blade, bat or stick swung through air: its whistle sits at 0.2 x air speed / thickness; speed is the tip's peak in m/s, thickness and length in metres, wake 0-1 adds the rush.
+
+    Air shed from a cylinder sings at f = St u / d (the aeolian tone). Eight points along the outer part each
+    add that tone as narrow-band noise, a drag tone at 2f a tenth as strong and a weak 3f, with intensity
+    rising as u^6; the wake is brown noise high-passed at f, rising as u^8 (Selfridge, Moffat and Reiss 2017,
+    Applied Sciences 7(11), 1177, CC BY 3.0: equations only, written fresh). St follows Roshko's 1954 fit,
+    0.198 (1 - 19.7 / Re), in place of the paper's table. The swing speeds up to the middle and back down,
+    as in the paper. No Doppler, no panning: the listener stands at the pivot.
+    """
+    if not 0.1 <= seconds <= 3 or not 3 <= speed <= 80 or not 0.001 <= thickness <= 0.2 or not 0.2 <= length <= 2.5 or not 0 <= wake <= 1:
+        raise ValueError("swing needs seconds 0.1..3, speed 3..80 m/s, thickness 0.001..0.2 m, length 0.2..2.5 m and wake 0..1")
+    n = int(seconds * sr)
+    arm = 0.35
+    tip = length + arm
+    step = min(7 * thickness, length / 8)
+    hop = 8  # filter coefficients move every 8 samples
+    nyq = sr * 0.45
+    out = [0.0] * n
+
+    def strouhal(u):
+        re = 1.204 * u * thickness / 1.81e-5
+        return max(0.05, 0.198 * (1 - 19.7 / re)) if re > 25 else 0.05, re
+
+    for k in range(8):
+        frac = (tip - k * step) / tip  # this point's share of the tip speed
+        src = _noise(n, rng)
+        st = [[0.0, 0.0, 0.0, 0.0] for _ in range(3)]  # x1, x2, y1, y2 per partial
+        co = [None, None, None]
+        for i in range(n):
+            if i % hop == 0:
+                u = max(0.5, speed * frac * (1 - abs(2 * i / n - 1)))
+                s, re = strouhal(u)
+                f = s * u / thickness
+                pct = 4.624e-5 * re + 0.9797 if re <= 193260 else 1.27e-10 * re * re - 8.552e-5 * re + 16.5
+                q = 100.0 / pct
+                g = (u / speed) ** 3
+                for j, (mult, lev) in enumerate(((1, 1.0), (2, 0.316), (3, 0.063))):
+                    w = 2 * math.pi * min(f * mult, nyq) / sr
+                    al = math.sin(w) / (2 * q)
+                    co[j] = (al / (1 + al), 2 * math.cos(w) / (1 + al), (1 - al) / (1 + al), g * lev / math.sqrt(al))
+            v = src[i]
+            acc = 0.0
+            for j in range(3):
+                b0, a1, a2, lev = co[j]
+                z = st[j]
+                y = b0 * (v - z[1]) + a1 * z[2] - a2 * z[3]
+                z[1], z[0], z[3], z[2] = z[0], v, z[2], y
+                acc += lev * y
+            out[i] += acc
+    top = max(abs(v) for v in out) or 1.0
+    out = [v / top for v in out]
+    if wake:
+        y = lp = 0.0
+        rush = []
+        for i in range(n):
+            u = max(0.5, speed * (1 - abs(2 * i / n - 1)))
+            s, _ = strouhal(u)
+            y = 0.99 * y + rng.uniform(-1, 1)
+            lp += (1 - math.exp(-2 * math.pi * min(s * u / thickness, nyq) / sr)) * (y - lp)
+            rush.append((y - lp) * (u / speed) ** 4)
+        top = max(abs(v) for v in rush) or 1.0
+        out = [out[i] + wake * rush[i] / top for i in range(n)]
+    top = max(abs(v) for v in out) or 1.0
+    head = next((i for i, v in enumerate(out) if abs(v) > 0.012 * top), 0)  # u^6 leaves the start of the swing silent
+    return _finish(out[max(0, head - int(0.005 * sr)):], sr, fade_ms=15, attack_ms=5)
+
 RECIPES = {"shaker": shaker, "modal": modal, "footstep": footstep, "click": click, "switch": switch, "beep": beep, "wind": wind,
            "fire": fire, "explosion": explosion, "whoosh": whoosh, "creak": creak, "retro": retro,
            "bubbles": bubbles, "rain": rain, "motor": motor, "cricket": cricket, "pluck": pluck, "ir": ir, "granular": granular,
-           "sea": sea, "gunshot": gunshot, "impact": impact}
+           "sea": sea, "gunshot": gunshot, "impact": impact, "shatter": shatter, "swing": swing}
 
 
 # harvestwright: earshot https://github.com/Leonxlnx/earshot tier A 2026-12-03
@@ -806,7 +922,7 @@ ASK_RULES = [
     ("retro", {"coin", "pickup", "laser", "jump", "powerup", "blip", "8bit", "chiptune", "arcade"}, {"kind": "coin"},
      {"kind": {"coin": "coin", "laser": "laser", "jump": "jump", "powerup": "powerup", "blip": "blip"}}),
     ("creak", {"creak", "creaky", "creaking", "hinge", "squeak"}, {}, {}),
-    ("whoosh", {"whoosh", "swoosh", "swish", "swing", "swipe", "passby"}, {}, {}),
+    ("whoosh", {"whoosh", "swoosh", "swish", "swipe", "passby"}, {}, {}),
     ("wind", {"wind", "windy", "gust", "gusts", "howling", "breeze", "gale"}, {}, {"gentle": {"breeze": True}}),
     ("sea", {"sea", "ocean", "surf", "waves", "wave", "shore", "beach", "seaside"}, {}, {}),
     ("fire", {"fire", "campfire", "bonfire", "fireplace", "crackle", "crackling"}, {}, {}),
@@ -823,11 +939,19 @@ ASK_RULES = [
     ("click", {"click", "clicking", "tick"}, {}, {}),
     ("impact", {"punch", "punches", "kick", "kicks", "smack", "melee", "impact", "impacts", "thud", "slug"}, {},
      {"size": {"heavy": 2.0, "big": 1.8, "huge": 2.4, "hard": 1.6, "light": 0.5, "small": 0.5, "soft": 0.6, "quick": 0.6}}),
+    ("shatter", {"shatter", "shatters", "shattering", "shattered", "break", "breaks", "breaking", "broke", "broken", "smash", "smashes", "smashing", "smashed"}, {},
+     {"material": dict({w: w for w in MATERIALS}, window="glass", windshield="glass", pane="glass", bottle="glass", jar="glass",
+                       crate="wood", plank="wood", rock="stone", brick="stone", tile="stone")}),
+    ("swing", {"swing", "swings", "swinging", "swung", "slash", "slashes", "slashing"}, {},
+     {"thickness": {"sword": 0.006, "blade": 0.006, "knife": 0.004, "dagger": 0.004, "whip": 0.004, "club": 0.012, "golf": 0.012,
+                    "stick": 0.025, "broom": 0.025, "staff": 0.03, "pole": 0.03, "bat": 0.06},
+      "length": {"knife": 0.25, "dagger": 0.3, "bat": 0.85, "club": 1.1, "golf": 1.1, "staff": 1.6, "pole": 1.8},
+      "speed": {"fast": 40.0, "hard": 40.0, "slow": 15.0, "lazy": 12.0}}),
     ("modal", {"hit", "knock", "clink", "clang", "strike", "tap", "bell", "chime", "ding", "bonk"}, {},
      {"material": {w: w for w in MATERIALS}}),
 ]
-# Verbs no recipe can do: say so instead of handing back a struck tone for a shatter.
-ASK_CANNOT = {"break", "breaking", "broke", "broken", "shatter", "shattering", "shatters", "smash", "smashing", "splinter", "tear", "rip"}
+# Verbs no recipe can do: say so instead of handing back a struck tone for a tear.
+ASK_CANNOT = {"splinter", "tear", "tearing", "rip", "ripping"}
 
 
 def ask(words):
