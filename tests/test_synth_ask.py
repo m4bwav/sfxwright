@@ -36,11 +36,15 @@ class SynthAsk(unittest.TestCase):
         self.check("metal clang", "modal", material="metal")
         self.check("running on snow", "footstep", surface="snow", state="run")
 
-    def test_cannot_break(self):
-        code, res = run("synth", "--ask", "glass breaking")
+    def test_cannot_tear(self):
+        code, res = run("synth", "--ask", "tearing a sheet of metal")
         self.assertEqual(code, 2)
         self.assertFalse(res["ok"])
-        self.assertEqual(res["nearest"]["params"]["material"], "glass")
+        self.assertEqual(res["nearest"]["params"]["material"], "metal")
+
+    def test_breaking_has_a_recipe(self):
+        # Before 0.7.0 this was exit 2 with a struck glass tone as the nearest.
+        self.check("glass breaking", "shatter", material="glass")
 
     def test_nothing_fits(self):
         code, res = run("synth", "--ask", "a choir singing")

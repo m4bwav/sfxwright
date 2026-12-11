@@ -8,7 +8,7 @@ AI sound effects tend to fail in the same ways: a 3 second request returns 1.6 s
 
 ## Hear it
 
-Four sounds from `sfx.py synth`, made with no model and no download. Each video is the sound over its waveform; press play with audio on.
+Six sounds from `sfx.py synth`, made with no model and no download. Each video is the sound over its waveform; press play with audio on.
 
 **Explosion**: `sfx.py synth explosion --seed 7`
 
@@ -26,10 +26,18 @@ https://github.com/user-attachments/assets/5b7c935d-46ba-402b-8a85-c0ff837016d3
 
 https://github.com/user-attachments/assets/cc424da2-498a-4733-a809-f0cf3b3d1c3c
 
+**Breaking glass**: `sfx.py synth shatter --seed 7`
+
+https://github.com/user-attachments/assets/6815a08c-d43f-4d00-b6c2-4913c407ccb9
+
+**Sword swing**: `sfx.py synth swing --seed 7 --param thickness=0.006`
+
+https://github.com/user-attachments/assets/263b5810-6a0b-4f37-b746-a3a611a958fa
+
 ## What you get
 
 - **A sound list.** A brief, shot list or game event list becomes `sounds.json`: event, layers, variations, length, format, route and status. Other plugins read that file.
-- **Sounds with no model.** `sfx.py synth` renders footsteps, struck objects, UI clicks, wind, fire, explosions, gunshots, body hits, creaks and retro sounds. No GPU, no download, no licence question.
+- **Sounds with no model.** `sfx.py synth` renders footsteps, struck objects, UI clicks, wind, fire, explosions, gunshots, body hits, breaking glass, sword and bat swings, creaks and retro sounds. No GPU, no download, no licence question.
 - **Your ComfyUI, if you have one** ([how to install](https://github.com/m4bwav/sfxwright/wiki/Install-ComfyUI)). `sfx.py gen` reads what a server offers and runs Stable Audio 3 or Stable Audio Open. With no server it writes the workflow to hand over.
 - **Edits by script.** Trim, fade, pitch, stretch, reverse, convolve, layer, variation sets, footstep sequences, seamless loops, placing on a timeline by sync point.
 - **Measured checks.**
