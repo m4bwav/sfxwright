@@ -1,0 +1,73 @@
+{
+  "format": "sfxwright-patch",
+  "version": 1,
+  "name": "whoosh",
+  "description": "Whoosh: pink noise through a band-pass that sweeps up then the level falls; slight stereo drift.",
+  "sr": 44100,
+  "seed": 1,
+  "layers": [
+    {
+      "id": "air",
+      "source": {
+        "type": "noise",
+        "colour": "pink"
+      },
+      "length_s": 0.7,
+      "env": {
+        "attack_s": 0.3,
+        "decay_s": 0.35,
+        "sustain": 0,
+        "release_s": 0.05,
+        "curve": "linear"
+      },
+      "filter": {
+        "type": "bp",
+        "cutoff_hz": 300,
+        "q": 1.5,
+        "env": {
+          "to_hz": 3500,
+          "time_s": 0.45
+        }
+      },
+      "gain_db": 0
+    },
+    {
+      "id": "tail",
+      "source": {
+        "type": "recipe",
+        "recipe": "whoosh",
+        "params": {
+          "seconds": 0.6
+        }
+      },
+      "start_s": 0.05,
+      "gain_db": -10
+    }
+  ],
+  "lfos": {
+    "drift": {
+      "wave": "sine",
+      "rate_hz": 1.2
+    }
+  },
+  "mods": [
+    {
+      "from": "drift",
+      "to": "air.pan",
+      "depth": 0.5
+    }
+  ],
+  "master": {
+    "peak_dbfs": -2
+  },
+  "ranges": {
+    "/layers/0/filter/env/to_hz": [
+      2000,
+      5000
+    ],
+    "/layers/0/length_s": [
+      0.5,
+      0.9
+    ]
+  }
+}

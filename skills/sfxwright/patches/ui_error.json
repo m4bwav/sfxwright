@@ -1,0 +1,67 @@
+{
+  "format": "sfxwright-patch",
+  "version": 1,
+  "name": "ui_error",
+  "description": "Error: a low buzzy pulse pair, falling, softened by a low-pass.",
+  "sr": 44100,
+  "seed": 1,
+  "layers": [
+    {
+      "id": "buzz",
+      "source": {
+        "type": "osc",
+        "wave": "pulse",
+        "duty": 0.3,
+        "freq_hz": 220
+      },
+      "length_s": 0.28,
+      "pitch": {
+        "end_ratio": 0.85,
+        "time_s": 0.28
+      },
+      "env": {
+        "attack_s": 0.003,
+        "hold_s": 0.05,
+        "decay_s": 0.2,
+        "sustain": 0,
+        "release_s": 0.03
+      },
+      "filter": {
+        "type": "lp",
+        "cutoff_hz": 2400,
+        "q": 1,
+        "env": {
+          "to_hz": 900,
+          "time_s": 0.25
+        }
+      },
+      "gain_db": -4
+    }
+  ],
+  "lfos": {
+    "trem": {
+      "wave": "square",
+      "rate_hz": 14
+    }
+  },
+  "mods": [
+    {
+      "from": "trem",
+      "to": "buzz.amp",
+      "depth": 0.8
+    }
+  ],
+  "master": {
+    "peak_dbfs": -3
+  },
+  "ranges": {
+    "/layers/0/source/freq_hz": [
+      180,
+      260
+    ],
+    "/lfos/trem/rate_hz": [
+      10,
+      18
+    ]
+  }
+}

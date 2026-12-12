@@ -1,0 +1,63 @@
+{
+  "format": "sfxwright-patch",
+  "version": 1,
+  "name": "ui_click",
+  "description": "Short dry UI click: a band-passed noise tick over a quick sine body.",
+  "sr": 44100,
+  "seed": 1,
+  "layers": [
+    {
+      "id": "tick",
+      "source": {
+        "type": "noise",
+        "colour": "white"
+      },
+      "length_s": 0.03,
+      "env": {
+        "attack_s": 0.0005,
+        "decay_s": 0.012,
+        "sustain": 0,
+        "release_s": 0.005
+      },
+      "filter": {
+        "type": "bp",
+        "cutoff_hz": 4200,
+        "q": 3
+      },
+      "gain_db": -3
+    },
+    {
+      "id": "body",
+      "source": {
+        "type": "osc",
+        "wave": "sine",
+        "freq_hz": 900
+      },
+      "length_s": 0.04,
+      "pitch": {
+        "end_ratio": 0.6,
+        "time_s": 0.03
+      },
+      "env": {
+        "attack_s": 0.001,
+        "decay_s": 0.025,
+        "sustain": 0,
+        "release_s": 0.01
+      },
+      "gain_db": -8
+    }
+  ],
+  "master": {
+    "peak_dbfs": -3
+  },
+  "ranges": {
+    "/layers/0/filter/cutoff_hz": [
+      3000,
+      6000
+    ],
+    "/layers/1/source/freq_hz": [
+      700,
+      1300
+    ]
+  }
+}

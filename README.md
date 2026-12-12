@@ -48,6 +48,7 @@ https://github.com/user-attachments/assets/263b5810-6a0b-4f37-b746-a3a611a958fa
 | `sfx.py set` | Are these variations near-duplicates? Is one an outlier? Do levels match? |
 | `sfx.py timing` | Is this sequence too even, or one sample repeating? |
 | `sfx.py compare` | How far is a re-encoded or re-synthesized copy from its reference? Band error over time, envelope, spectrum, level |
+| `sfx.py patch` | Render, validate, randomize or ear-check a JSON synth patch (layers, envelopes, filter sweeps, LFOs, effects) |
 | `sfx.py scene` | Move sources through a room from a JSON plan: pan, distance, reverb send, stereo out |
 | `sfx.py avsync` | Does the sound land on the picture? Lag in ms and how many motion events have a sound (needs ffmpeg) |
 | `sfx.py degrade` | Plant a known fault, to prove the checks catch it |

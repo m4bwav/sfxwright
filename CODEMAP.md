@@ -7,6 +7,8 @@
 | `skills/sfxwright/scripts/sfx.py` | CLI and the sound list |
 | `skills/sfxwright/scripts/sfx_audio.py` | WAV, FFT, measurements, flags |
 | `skills/sfxwright/scripts/sfx_synth.py` | procedural recipes |
+| `skills/sfxwright/scripts/sfx_patch.py` | sfxwright-patch JSON: validate, upgrade, render, randomize, ear check; source/effect registry |
+| `skills/sfxwright/schema/`, `skills/sfxwright/patches/` | patch JSON Schema; starter patches |
 | `scripts/calibrate.py` | planted-fault calibration on real audio |
 | `scripts/budget.py` | size budget |
 | `tests/` | offline unit tests |

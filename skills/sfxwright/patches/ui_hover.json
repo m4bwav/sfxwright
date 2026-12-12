@@ -1,0 +1,48 @@
+{
+  "format": "sfxwright-patch",
+  "version": 1,
+  "name": "ui_hover",
+  "description": "Soft hover: a quiet triangle blip with a gentle rise.",
+  "sr": 44100,
+  "seed": 1,
+  "layers": [
+    {
+      "id": "blip",
+      "source": {
+        "type": "osc",
+        "wave": "triangle",
+        "freq_hz": 1200
+      },
+      "length_s": 0.07,
+      "pitch": {
+        "end_ratio": 1.15,
+        "time_s": 0.05
+      },
+      "env": {
+        "attack_s": 0.004,
+        "decay_s": 0.05,
+        "sustain": 0,
+        "release_s": 0.015
+      },
+      "filter": {
+        "type": "lp",
+        "cutoff_hz": 5000,
+        "q": 0.7
+      },
+      "gain_db": -6
+    }
+  ],
+  "master": {
+    "peak_dbfs": -9
+  },
+  "ranges": {
+    "/layers/0/source/freq_hz": [
+      900,
+      1600
+    ],
+    "/layers/0/pitch/end_ratio": [
+      1.0,
+      1.3
+    ]
+  }
+}
