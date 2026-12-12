@@ -1,0 +1,50 @@
+{
+  "format": "sfxwright-patch",
+  "version": 1,
+  "name": "coin",
+  "description": "Chip coin: a square note that jumps up a fourth, sfxr style.",
+  "sr": 44100,
+  "seed": 1,
+  "layers": [
+    {
+      "id": "coin",
+      "source": {
+        "type": "osc",
+        "wave": "square",
+        "freq_hz": 1050
+      },
+      "length_s": 0.3,
+      "pitch": {
+        "jump_ratio": 1.335,
+        "jump_at_s": 0.06
+      },
+      "env": {
+        "attack_s": 0.001,
+        "hold_s": 0.05,
+        "decay_s": 0.24,
+        "sustain": 0,
+        "release_s": 0.01,
+        "curve": "linear"
+      },
+      "filter": {
+        "type": "lp",
+        "cutoff_hz": 9000,
+        "q": 0.7
+      },
+      "gain_db": -6
+    }
+  ],
+  "master": {
+    "peak_dbfs": -3
+  },
+  "ranges": {
+    "/layers/0/source/freq_hz": [
+      900,
+      1300
+    ],
+    "/layers/0/pitch/jump_ratio": [
+      1.25,
+      1.5
+    ]
+  }
+}

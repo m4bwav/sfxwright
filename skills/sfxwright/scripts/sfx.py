@@ -56,8 +56,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sfx_audio as A  # noqa: E402
 import sfx_synth as S  # noqa: E402
+import sfx_patch as PT  # noqa: E402
 
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")
@@ -537,6 +538,44 @@ def cmd_synth(a):
         write_side(f, {"type": "procedural", "recipe": a.recipe, "params": params, "seed": seed, "licence": "procedural", "tool": "sfxwright %s" % VERSION, "date": today(), "ai_generated": False})
         files.append(str(f))
     return {"ok": True, "files": files}
+
+
+def cmd_patch(a):
+    # harvestwright: m1ckc3s-procedural-sounds https://github.com/m1ckc3s/procedural-sounds tier A 2026-12-11
+    if a.action == "starters":
+        out = Path(a.out or "patches")
+        out.mkdir(parents=True, exist_ok=True)
+        files = []
+        for f in sorted((Path(__file__).resolve().parent.parent / "patches").glob("*.json")):
+            (out / f.name).write_bytes(f.read_bytes())
+            files.append(str(out / f.name))
+        return {"ok": True, "files": files}
+    if not a.patch:
+        raise Fail("patch %s needs a patch file" % a.action)
+    try:
+        p = PT.load(a.patch)
+        errs = PT.validate(p)
+        if a.action == "validate":
+            return {"ok": not errs, "errors": errs, "version": p.get("version")}
+        if errs:
+            return {"ok": False, "errors": errs}
+        if a.action == "check":
+            return {"ok": True, "flags": PT.check(p)}
+        if a.action == "randomize":
+            if not a.out:
+                raise Fail("randomize needs --out (a .json file)")
+            q = PT.randomize(p, seed=a.seed if a.seed is not None else 1, amount=a.amount)
+            Path(a.out).write_bytes((json.dumps(q, indent=2) + "\n").encode("utf-8"))
+            return {"ok": True, "file": a.out, "amount": a.amount}
+        if not a.out:
+            raise Fail("render needs --out (a .wav file)")
+        chans, sr = PT.render(p, seed=a.seed, sr=a.sr)
+    except PT.PatchError as e:
+        raise Fail(str(e))
+    A.write_wav(a.out, A.Audio(sr, chans))
+    seed = a.seed if a.seed is not None else p.get("seed", 1)
+    write_side(a.out, {"type": "procedural", "recipe": "patch", "params": {"patch": p.get("name", Path(a.patch).stem), "file": Path(a.patch).name}, "seed": seed, "licence": "procedural", "tool": "sfxwright %s" % VERSION, "date": today(), "ai_generated": False})
+    return {"ok": True, "file": a.out, "seconds": round(len(chans[0]) / sr, 3), "channels": len(chans), "flags": PT.check(p)}
 
 
 def cmd_library(a):
@@ -1141,7 +1180,7 @@ def cmd_record_sheet(a):
         lines.append("| %s | %s | %s | %g s | %d | %s |  |" % (s["id"], s["event"].replace("|", "/"), roles, s["length_s"], s["variations"] + 2, (s.get("brief") or "").replace("|", "/")))
     text = "\n".join(lines) + "\n"
     if a.out:
-        Path(a.out).write_text(text, encoding="utf-8", newline="\n")
+        Path(a.out).write_bytes(text.encode("utf-8"))  # Path.write_text has no newline= before 3.10
         return {"ok": True, "out": a.out, "sounds": len(rows)}
     return {"ok": True, "sounds": len(rows), "sheet": text}
 
@@ -1881,6 +1920,13 @@ def build_parser():
     c.add_argument("--param", action="append", help="name=value for the recipe")
     for k, h in (("hs", "sea: significant wave height m"), ("tp", "sea: peak period s"), ("wind", "sea: wind U10 m/s"), ("foam", "sea: whitecap cover 0..1"), ("seconds", "length s")):
         c.add_argument("--" + k, type=float, help=h)
+    c = add("patch", cmd_patch, help="render, validate, check or randomize an sfxwright-patch JSON; starters copies examples")
+    c.add_argument("action", choices=("render", "validate", "check", "randomize", "starters"))
+    c.add_argument("patch", nargs="?")
+    c.add_argument("--out")
+    c.add_argument("--seed", type=int)
+    c.add_argument("--amount", type=float, default=0.3, help="randomize: 0..1 of the way to a random point in each range")
+    c.add_argument("--sr", type=int)
     c = add("gen", cmd_gen)
     c.add_argument("prompt")
     c.add_argument("--seconds", type=float, default=3.0)

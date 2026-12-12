@@ -1,0 +1,67 @@
+{
+  "format": "sfxwright-patch",
+  "version": 1,
+  "name": "ui_confirm",
+  "description": "Confirm: two rising sine notes, a fifth apart, with a short room.",
+  "sr": 44100,
+  "seed": 1,
+  "layers": [
+    {
+      "id": "n1",
+      "source": {
+        "type": "osc",
+        "wave": "sine",
+        "freq_hz": 660
+      },
+      "length_s": 0.12,
+      "env": {
+        "attack_s": 0.003,
+        "decay_s": 0.1,
+        "sustain": 0,
+        "release_s": 0.02
+      },
+      "gain_db": -4
+    },
+    {
+      "id": "n2",
+      "source": {
+        "type": "osc",
+        "wave": "sine",
+        "freq_hz": 990,
+        "fm": {
+          "ratio": 2,
+          "depth": 0.05
+        }
+      },
+      "start_s": 0.07,
+      "length_s": 0.2,
+      "env": {
+        "attack_s": 0.003,
+        "decay_s": 0.18,
+        "sustain": 0,
+        "release_s": 0.03
+      },
+      "gain_db": -4
+    }
+  ],
+  "fx": [
+    {
+      "type": "reverb",
+      "seconds": 0.5,
+      "mix": 0.12
+    }
+  ],
+  "master": {
+    "peak_dbfs": -3
+  },
+  "ranges": {
+    "/layers/0/source/freq_hz": [
+      600,
+      720
+    ],
+    "/layers/1/source/freq_hz": [
+      900,
+      1080
+    ]
+  }
+}

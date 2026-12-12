@@ -5,8 +5,6 @@ import sys
 import unittest
 from pathlib import Path
 
-import numpy as np
-
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "skills" / "sfxwright" / "scripts"))
 import sfx_audio as A  # noqa: E402
@@ -16,9 +14,9 @@ SR = 32000
 
 
 def peak_hz(x):
-    x = np.asarray(x)
-    spec = np.abs(np.fft.rfft(x * np.hanning(len(x))))
-    return float(np.fft.rfftfreq(len(x), 1 / SR)[spec.argmax()])
+    n = 1 << (len(x) - 1).bit_length()
+    mags = A.magnitudes(x, size=n)  # Hann window, zero-padded, stdlib FFT
+    return mags.index(max(mags)) * SR / n
 
 
 class Squeal(unittest.TestCase):
