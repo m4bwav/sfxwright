@@ -8,6 +8,7 @@ is for a blind listen to decide: see references/routes.md.
 # harvestwright: procedural-fire https://github.com/Leonxlnx/procedural-fire tier - 2026-12-04
 # harvestwright: claude-of-duty https://github.com/Leonxlnx/claude-of-duty tier A 2026-12-04
 # harvestwright: merge-conflict https://github.com/Leonxlnx/merge-conflict tier - 2026-12-04
+# harvestwright: elseviersoftwarex-softx-d-16-00016 https://github.com/ElsevierSoftwareX/SOFTX-D-16-00016 tier - 2026-12-11
 import math
 import inspect
 import random
@@ -904,10 +905,113 @@ def swing(sr, rng, seconds=0.45, speed=30.0, thickness=0.008, length=0.9, wake=0
     head = next((i for i, v in enumerate(out) if abs(v) > 0.012 * top), 0)  # u^6 leaves the start of the swing silent
     return _finish(out[max(0, head - int(0.005 * sr)):], sr, fade_ms=15, attack_ms=5)
 
+def _surface_table(rng, points, rough):
+    """Surface heights along a path, one point per 0.1 mm: smoothed noise, more fine grain as rough rises."""
+    pole = 0.97 - 0.5 * rough
+    y, out = 0.0, []
+    for _ in range(points):
+        y = pole * y + (1 - pole) * rng.uniform(-1, 1)
+        out.append(y)
+    top = max(abs(v) for v in out) or 1.0
+    return [v / top for v in out]
+
+
+def _read_surface(table, pos):
+    """Linear interpolation of the table at fractional positions."""
+    last = len(table) - 2
+    out = []
+    for p in pos:
+        i = min(last, int(p))
+        f = p - i
+        out.append(table[i] + f * (table[i + 1] - table[i]))
+    return out
+
+
+def _body(exc, material, sr, rng, size=1.0, damp=1.0):
+    """Ring an excitation through the material's modes (the MATERIALS table), each normalised and weighted down the series."""
+    modes = MATERIALS.get(material)
+    if not modes:
+        raise ValueError("material must be one of " + ", ".join(sorted(MATERIALS)))
+    parts = []
+    for i, (f, t) in enumerate(modes):
+        res = _resonator(exc, f / size * rng.uniform(0.985, 1.015), max(0.004, t * damp), sr)
+        top = max(abs(v) for v in res) or 1.0
+        parts.append((rng.uniform(0.6, 1.0) / (i + 1) ** 0.7 / top, 0, res))
+    return _mix(len(exc), *parts)
+
+
+def rolling(sr, rng, material="wood", speed=0.5, radius=2.0, seconds=2.5, bumps=0.3):
+    """A ball rolling on a surface: the ball rides the surface's peaks, and each change of slope taps the surface's modes.
+
+    speed in m/s (0.05-3), radius in cm (0.3-10), bumps 0-1 adds grit the ball hops over. A faster roll is brighter
+    and louder; a bigger ball skips more of the fine grain, so it is darker, and its rotation wobbles slower.
+    After Rath and Rocchesso, "Continuous sonic feedback from a rolling ball", IEEE MultiMedia 12(2), 2005, and
+    van den Doel, Kry and Pai, "FoleyAutomatic", SIGGRAPH 2001: written fresh from the published idea.
+    """
+    if not 0.05 <= speed <= 3.0 or not 0.3 <= radius <= 10.0 or not 0.0 <= bumps <= 1.0:
+        raise ValueError("speed 0.05-3 m/s, radius 0.3-10 cm, bumps 0-1")
+    n = int(seconds * sr)
+    step = speed * 10000.0 / sr  # table points per sample
+    table = _surface_table(rng, int(n * step) + 4, 0.6)
+    for _ in range(int(bumps * speed * seconds * 40)):  # pebbles: short raised spots
+        at, w = rng.randrange(len(table) - 40), rng.randint(3, 30)
+        h = rng.uniform(1.0, 3.0)
+        for k in range(w):
+            table[at + k] += h * math.sin(math.pi * k / w)
+    h = _read_surface(table, [i * step for i in range(n)])
+    # the ball cannot reach into dips narrower than its contact: a running max over the contact width
+    win = max(1, min(600, int(math.sqrt(radius / 100.0) * 0.004 * 10000.0 / step)))
+    from collections import deque
+    dq, path = deque(), []
+    for i, v in enumerate(h):
+        while dq and h[dq[-1]] <= v:
+            dq.pop()
+        dq.append(i)
+        if dq[0] <= i - win:
+            dq.popleft()
+        path.append(h[dq[0]])
+    force = [0.0, 0.0] + [max(0.0, path[i] - 2 * path[i - 1] + path[i - 2]) for i in range(2, n)]
+    rot = speed / (2 * math.pi * radius / 100.0)
+    ecc = [1 + 0.35 * math.sin(2 * math.pi * rot * i / sr) for i in range(n)]
+    exc = [f * e for f, e in zip(force, ecc)]
+    ring = _body(exc, material, sr, rng, damp=0.6)
+    rumble = _lp(exc, 120 + 200 * speed, sr)
+    gain = 0.4 + 0.6 * min(1.0, speed)
+    out = _mix(n, (1.0, 0, ring), (3.0, 0, rumble))
+    fade = int(0.08 * sr)
+    out = [v * gain * min(1.0, i / fade, (n - i) / fade) for i, v in enumerate(out)]
+    return _finish(_hp(out, 40, sr), sr, peak=0.3 + 0.4 * min(1.0, speed), fade_ms=20)
+
+
+def scrape(sr, rng, material="metal", speed=0.5, roughness=0.5, pressure=0.5, seconds=1.2):
+    """One drag of an object across a surface: the surface's slope, read at the drag speed, drives its modes.
+
+    The speed swells and falls over the stroke, so pitch and level follow it. speed in m/s at the peak (0.05-3),
+    roughness 0-1 more fine grain, pressure 0-1 louder and more of the body. After van den Doel, Kry and Pai,
+    "FoleyAutomatic", SIGGRAPH 2001 (scraping as a surface profile read at contact speed): written fresh.
+    """
+    if not 0.05 <= speed <= 3.0 or not 0.0 <= roughness <= 1.0 or not 0.0 <= pressure <= 1.0:
+        raise ValueError("speed 0.05-3 m/s, roughness 0-1, pressure 0-1")
+    n = int(seconds * sr)
+    vel = [speed * math.sin(math.pi * (i + 0.5) / n) ** 0.6 for i in range(n)]
+    pos, p = [], 0.0
+    for v in vel:
+        pos.append(p)
+        p += v * 10000.0 / sr
+    table = _surface_table(rng, int(p) + 4, roughness)
+    h = _read_surface(table, pos)
+    exc = [0.0] + [(h[i] - h[i - 1]) * sr / 10000.0 for i in range(1, n)]  # dh/dt = slope times speed
+    ring = _body(exc, material, sr, rng, damp=0.3 + 0.5 * (1 - pressure))
+    direct = _hp(exc, 500, sr)
+    out = _mix(n, (0.4 + 0.6 * pressure, 0, ring), (0.6, 0, direct))
+    return _finish(out, sr, peak=0.3 + 0.4 * pressure, fade_ms=15)
+
+
 RECIPES = {"shaker": shaker, "modal": modal, "footstep": footstep, "click": click, "switch": switch, "beep": beep, "wind": wind,
            "fire": fire, "explosion": explosion, "whoosh": whoosh, "creak": creak, "retro": retro,
            "bubbles": bubbles, "rain": rain, "motor": motor, "cricket": cricket, "pluck": pluck, "ir": ir, "granular": granular,
-           "sea": sea, "gunshot": gunshot, "impact": impact, "shatter": shatter, "swing": swing}
+           "sea": sea, "gunshot": gunshot, "impact": impact, "shatter": shatter, "swing": swing,
+           "rolling": rolling, "scrape": scrape}
 
 
 # harvestwright: earshot https://github.com/Leonxlnx/earshot tier A 2026-12-03
@@ -942,6 +1046,15 @@ ASK_RULES = [
     ("shatter", {"shatter", "shatters", "shattering", "shattered", "break", "breaks", "breaking", "broke", "broken", "smash", "smashes", "smashing", "smashed"}, {},
      {"material": dict({w: w for w in MATERIALS}, window="glass", windshield="glass", pane="glass", bottle="glass", jar="glass",
                        crate="wood", plank="wood", rock="stone", brick="stone", tile="stone")}),
+    ("rolling", {"roll", "rolls", "rolling", "rolled", "marble", "marbles"}, {},
+     {"material": dict({w: w for w in MATERIALS}, concrete="stone", tile="stone", table="wood", floorboards="wood"),
+      "speed": {"slow": 0.2, "slowly": 0.2, "gentle": 0.2, "fast": 1.5, "quickly": 1.5},
+      "radius": {"marble": 0.8, "marbles": 0.8, "ball": 3.0, "bowling": 10.0, "boulder": 10.0}}),
+    ("scrape", {"scrape", "scrapes", "scraping", "scraped", "scratch", "scratching", "drag", "drags", "dragging", "dragged",
+                "grind", "grinding", "friction", "slide", "sliding"}, {},
+     {"material": dict({w: w for w in MATERIALS}, concrete="stone", tile="stone", table="wood"),
+      "speed": {"slow": 0.2, "slowly": 0.2, "fast": 1.5, "quickly": 1.5},
+      "pressure": {"heavy": 0.9, "hard": 0.9, "light": 0.2, "lightly": 0.2}}),
     ("swing", {"swing", "swings", "swinging", "swung", "slash", "slashes", "slashing"}, {},
      {"thickness": {"sword": 0.006, "blade": 0.006, "knife": 0.004, "dagger": 0.004, "whip": 0.004, "club": 0.012, "golf": 0.012,
                     "stick": 0.025, "broom": 0.025, "staff": 0.03, "pole": 0.03, "bat": 0.06},

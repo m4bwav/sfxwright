@@ -7,6 +7,7 @@ Wiki at 0.1.28 since 2026-11-18 (synth ir, edit --op compress, new recipes, sequ
 - Optional: books still missing, `books/sfx-wanted-books.md`.
 
 ## Owed, in order
+0. `rolling` and `scrape` (0.8.0) are built and unheard: owe a listen, README players and wiki rows.
 0. `shatter` and `swing` (0.7.0) passed a first listen (2026-12-11) and have README and wiki players and recipe rows. Still owed: a blind listen of seed 7 of each beside a model take. The wiki still describes 0.1.28 (8 check differences); updating it to 0.7.0 is its own job.
 0. `compare` (0.2.4) is uncalibrated against ears: listen to a pair near 4 dB before trusting FAR. The wiki has no `compare` entry yet.
 0. `scene` (0.2.2) is unheard: render a fly-by and an approach with real takes and listen before calling it good.
