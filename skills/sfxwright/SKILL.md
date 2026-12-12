@@ -3,7 +3,7 @@ name: sfxwright
 description: "Plan, make, edit, check and document sound effects for games, film, video and apps, keeping each file's source and licence on disk. A brief, shot list or game event list becomes a sound list; sounds come from procedural recipes with no model, any reachable ComfyUI, hosted APIs or CC0 libraries; variation sets, loops, layers and footstep sequences are built by script; measured checks catch clipping, clicks, DC, cut ends, padding and bad seams; `ship` answers 'can we ship this?'. Use whenever a project needs a sound effect or foley: 'I need a door creak', 'sound list for my game', 'footsteps on gravel', 'add sound to this cut', 'six variations of this hit', 'why does this loop click', 'can I use this Freesound file commercially', 'which AI model for SFX'. Also first for any request to recreate a sound from a named film or a famous trademarked sound. Whole music cues and songs are musicwright; voices are voicewright. Also 'refresh sfxwright'."
 license: MIT
 metadata:
-  version: 0.8.0
+  version: 0.9.0
 ---
 
 # sfxwright
@@ -61,7 +61,7 @@ SFX avsync --video cut.mp4 [--audio mix.wav] --fps 24   # sound against picture:
 SFX sheet takes/*.wav --out sheet.png  # look at the waveforms
 ```
 
-Any variation set always gets `set`. A flag means listen; it is not a verdict, and a clean result does not mean a sound is good. Waive what the brief wants (`--waive CLICK` for crackle). What each number means and what it was calibrated on: [references/thresholds.md](references/thresholds.md).
+A set of one-shots that must sit at one loudness (UI sounds, pickups): `SFX level takes/*.wav --out levelled/ --target -18 --strength 0.75 --offset 'hover_*=-6'`. It reads loudness as the loudest 50 ms window, so a short tick is not called quiet for its silence, pulls each file 75 % of the way, and never passes the peak ceiling. Any variation set always gets `set`. A flag means listen; it is not a verdict, and a clean result does not mean a sound is good. Waive what the brief wants (`--waive CLICK` for crackle). What each number means and what it was calibrated on: [references/thresholds.md](references/thresholds.md).
 
 ## Step 7: listen
 
