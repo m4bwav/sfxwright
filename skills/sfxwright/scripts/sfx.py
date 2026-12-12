@@ -4,6 +4,8 @@
 Standard-library Python 3.9+. ffmpeg is needed only for non-WAV input, stretch, convolve and lossy delivery. ComfyUI is
 needed only for `gen`; without it, `gen --workflow-out` writes the workflow to hand over, and `synth` still works.
 
+level (set loudness levelling): harvestwright: m1ckc3s-procedural-sounds https://github.com/m1ckc3s/procedural-sounds tier A 2026-12-11
+
   doctor    what is installed and reachable, and which routes that allows
   init      start a project's sounds.json          add      add a sound to the list
   validate  check the list against the format      status   one line per sound
