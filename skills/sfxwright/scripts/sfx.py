@@ -547,7 +547,7 @@ def cmd_patch(a):
         out.mkdir(parents=True, exist_ok=True)
         files = []
         for f in sorted((Path(__file__).resolve().parent.parent / "patches").glob("*.json")):
-            (out / f.name).write_text(f.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+            (out / f.name).write_bytes(f.read_bytes())
             files.append(str(out / f.name))
         return {"ok": True, "files": files}
     if not a.patch:
@@ -565,7 +565,7 @@ def cmd_patch(a):
             if not a.out:
                 raise Fail("randomize needs --out (a .json file)")
             q = PT.randomize(p, seed=a.seed if a.seed is not None else 1, amount=a.amount)
-            Path(a.out).write_text(json.dumps(q, indent=2) + "\n", encoding="utf-8", newline="\n")
+            Path(a.out).write_bytes((json.dumps(q, indent=2) + "\n").encode("utf-8"))
             return {"ok": True, "file": a.out, "amount": a.amount}
         if not a.out:
             raise Fail("render needs --out (a .wav file)")
@@ -1180,7 +1180,7 @@ def cmd_record_sheet(a):
         lines.append("| %s | %s | %s | %g s | %d | %s |  |" % (s["id"], s["event"].replace("|", "/"), roles, s["length_s"], s["variations"] + 2, (s.get("brief") or "").replace("|", "/")))
     text = "\n".join(lines) + "\n"
     if a.out:
-        Path(a.out).write_text(text, encoding="utf-8", newline="\n")
+        Path(a.out).write_bytes(text.encode("utf-8"))  # Path.write_text has no newline= before 3.10
         return {"ok": True, "out": a.out, "sounds": len(rows)}
     return {"ok": True, "sounds": len(rows), "sheet": text}
 
