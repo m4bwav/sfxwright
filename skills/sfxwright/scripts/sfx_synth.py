@@ -8,7 +8,7 @@ is for a blind listen to decide: see references/routes.md.
 # harvestwright: procedural-fire https://github.com/Leonxlnx/procedural-fire tier - 2026-12-04
 # harvestwright: claude-of-duty https://github.com/Leonxlnx/claude-of-duty tier A 2026-12-04
 # harvestwright: merge-conflict https://github.com/Leonxlnx/merge-conflict tier - 2026-12-04
-# harvestwright: ElsevierSoftwareX/SOFTX-D-16-00016 https://github.com/ElsevierSoftwareX/SOFTX-D-16-00016 tier - 2026-12-11
+# harvestwright: elseviersoftwarex-softx-d-16-00016 https://github.com/ElsevierSoftwareX/SOFTX-D-16-00016 tier - 2026-12-11
 import math
 import inspect
 import random

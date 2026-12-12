@@ -1,4 +1,4 @@
-# harvestwright: ElsevierSoftwareX/SOFTX-D-16-00016 https://github.com/ElsevierSoftwareX/SOFTX-D-16-00016 tier - 2026-12-11
+# harvestwright: elseviersoftwarex-softx-d-16-00016 https://github.com/ElsevierSoftwareX/SOFTX-D-16-00016 tier - 2026-12-11
 """synth rolling and synth scrape: contact sounds driven by a surface read at speed, and --ask routes roll and drag words."""
 import random
 import sys
