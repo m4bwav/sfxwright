@@ -8,6 +8,7 @@ Wiki at 0.1.28 since 2026-11-18 (synth ir, edit --op compress, new recipes, sequ
 
 ## Owed, in order
 0. Listen page waiting on Mark: http://127.0.0.1:47631/s/42372c32197f/ (set D:/m4bwa/Claude/Projects/Ai/sfxwright-lab/contact/ask/sfx-contact-1; if down, `ask.py serve <set> --detach`). Rolling (4 takes), ball size, scrape (2), squeal (4 kinds), notes. Read with `ask.py read`; passes get README players and wiki rows, fails get rework.
+0. Sound gallery (2026-12-11): rolling, scrape, squeal, gunshot and five patch starters now have README or wiki players, chosen on check numbers only; Mark has not listened to them. `impact` and `ui_error` were left out for check flags. See log 2026-12-11-sound-gallery.md.
 0. `sfx.py patch` (0.11.0): JSON synth patch format, six starters, unheard; a listen page for the starters is owed. See references/patch.md.
 0. `squeal` (0.10.0, PR #69, released) is built, unheard; `check` flags CLICK on the brake take. Installed plugin is at 0.10.0.
 0. Crumpling (paper, cans, foil) not built (SDT harvest, adopt-partly; notes at `technique-harvest/ai-docs/sources/repo/elseviersoftwarex-softx-d-16-00016.md`). Clean-room from the papers (Houle and Sethna 1996 for event sizes), tests, before/after numbers, one PR, merged when checks pass.
