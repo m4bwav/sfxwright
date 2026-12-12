@@ -8,23 +8,23 @@ AI sound effects tend to fail in the same ways: a 3 second request returns 1.6 s
 
 ## Hear it
 
-Six sounds from `sfx.py synth`, made with no model and no download. Each video is the sound over its waveform; press play with audio on.
+Nine sounds from `sfx.py synth` and `sfx.py patch`, made with no model and no download. Each video is the sound over its waveform; press play with audio on.
 
 **Explosion**: `sfx.py synth explosion --seed 7`
 
-https://github.com/user-attachments/assets/da621fbd-453f-4d5a-9d33-862afd95772b
+https://github.com/user-attachments/assets/9ecb75c1-f352-4a9d-9ca8-bded81207c9e
 
 **Fire**: `sfx.py synth fire --seed 7 --seconds 6`
 
-https://github.com/user-attachments/assets/4b341a5b-cdb1-4a71-aa22-db5ce1f74292
+https://github.com/user-attachments/assets/d89a4ef6-7261-49fe-b058-dccefbd0f320
 
 **Sea** with 2 m waves and a 12 m/s wind: `sfx.py synth sea --seed 7 --seconds 8 --hs 2 --wind 12`
 
-https://github.com/user-attachments/assets/5b7c935d-46ba-402b-8a85-c0ff837016d3
+https://github.com/user-attachments/assets/1cdb04cc-8629-49a1-9cb4-1fab7fa85b9e
 
 **Retro blip**: `sfx.py synth retro --seed 7`
 
-https://github.com/user-attachments/assets/cc424da2-498a-4733-a809-f0cf3b3d1c3c
+https://github.com/user-attachments/assets/c51cd269-a096-4267-ac35-2d3d9ed02bc8
 
 **Breaking glass**: `sfx.py synth shatter --seed 7`
 
@@ -33,6 +33,20 @@ https://github.com/user-attachments/assets/6815a08c-d43f-4d00-b6c2-4913c407ccb9
 **Sword swing**: `sfx.py synth swing --seed 7 --param thickness=0.006`
 
 https://github.com/user-attachments/assets/263b5810-6a0b-4f37-b746-a3a611a958fa
+
+**Gunshot**: `sfx.py synth gunshot --seed 7`
+
+https://github.com/user-attachments/assets/b6a1cc0e-7d05-43ba-a439-fe3154254f1d
+
+**Ball rolling on wood**: `sfx.py synth rolling --seed 7`
+
+https://github.com/user-attachments/assets/030052c8-66bc-400a-be45-a73921cdfd87
+
+**UI confirm**: `sfx.py patch render patches/ui_confirm.json --seed 7`
+
+https://github.com/user-attachments/assets/af4dee1e-84a9-41c4-aa13-985c74df3b40
+
+More in the [Sound gallery](https://github.com/m4bwav/sfxwright/wiki/Sound-Gallery) on the wiki.
 
 ## What you get
 
