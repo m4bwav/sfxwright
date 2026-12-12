@@ -1007,11 +1007,65 @@ def scrape(sr, rng, material="metal", speed=0.5, roughness=0.5, pressure=0.5, se
     return _finish(out, sr, peak=0.3 + 0.4 * pressure, fade_ms=15)
 
 
+SQUEAL_PRESETS = {  # contact point modes: (Hz, decay s), first strongest
+    "hinge": ((620.0, 0.08), (1530.0, 0.05), (2710.0, 0.03)),
+    "brake": ((2300.0, 0.25), (4600.0, 0.12), (6400.0, 0.06)),
+    "chalk": ((1650.0, 0.03), (3900.0, 0.02), (5300.0, 0.015)),
+    "glass": ((1100.0, 0.6), (2950.0, 0.3), (5600.0, 0.15)),
+}
+
+
+def squeal(sr, rng, kind="hinge", speed=0.3, pressure=0.5, seconds=1.2):
+    """Friction squeal: a contact dragged at speed under pressure sticks and slips, and the slips drive the body's modes.
+
+    kind hinge, brake, chalk or glass (a wet finger on a rim). speed in m/s at the peak (0.02-1), pressure 0-1.
+    Friction weakens as the slip speed rises (static above kinetic), which feeds energy into the modes: a steady
+    squeal when pressure and speed balance, chatter and creaks when pressure is high for the speed. After McIntyre,
+    Schumacher and Woodhouse, "On the oscillations of musical instruments", JASA 74(5), 1983, and Avanzini, Serafin
+    and Rocchesso, "Interactive simulation of rigid body interaction with friction-induced sound generation", IEEE
+    TSAP 13(5), 2005: written fresh from the published idea.
+    """
+    modes = SQUEAL_PRESETS.get(kind)
+    if modes is None:
+        raise ValueError("kind must be one of " + ", ".join(sorted(SQUEAL_PRESETS)))
+    if not 0.02 <= speed <= 1.0 or not 0.0 <= pressure <= 1.0:
+        raise ValueError("speed 0.02-1 m/s, pressure 0-1")
+    over = 4
+    n = int(seconds * sr)
+    dt = 1.0 / (sr * over)
+    ms = [(2 * math.pi * f * rng.uniform(0.98, 1.02), 1.0 / max(0.005, t), 1.0 / (i + 1)) for i, (f, t) in enumerate(modes)]
+    q = [0.0] * len(ms)
+    v = [0.0] * len(ms)
+    fn = 0.2 + 1.8 * pressure  # normal force
+    mus, mud, vs = 0.8, 0.3, 0.05 * (0.5 + rng.random())
+    kin = sum(g * w * 0.5 for w, d, g in ms) * dt  # contact velocity change per unit force per step
+    out = []
+    for i in range(n):
+        vb = speed * math.sin(math.pi * (i + 0.5) / n) ** 0.5
+        acc = 0.0
+        for _ in range(over):
+            for k, (w, d, g) in enumerate(ms):  # free motion first
+                v[k] += (-w * w * q[k] - d * v[k]) * dt
+            rel = vb - sum(v)
+            need = rel / kin  # the force that would make the contact stick this step
+            cap = fn * mus * (1 + 0.1 * (rng.random() - 0.5))
+            if abs(need) <= cap:
+                force = need
+            else:
+                force = math.copysign(fn * (mud + (mus - mud) * math.exp(-abs(rel) / vs)), rel)
+            for k, (w, d, g) in enumerate(ms):
+                v[k] += g * force * w * 0.5 * dt
+                q[k] += v[k] * dt
+            acc += sum(v)
+        out.append(acc / over)
+    return _finish(_hp(out, 80, sr), sr, peak=0.3 + 0.3 * pressure, fade_ms=20)
+
+
 RECIPES = {"shaker": shaker, "modal": modal, "footstep": footstep, "click": click, "switch": switch, "beep": beep, "wind": wind,
            "fire": fire, "explosion": explosion, "whoosh": whoosh, "creak": creak, "retro": retro,
            "bubbles": bubbles, "rain": rain, "motor": motor, "cricket": cricket, "pluck": pluck, "ir": ir, "granular": granular,
            "sea": sea, "gunshot": gunshot, "impact": impact, "shatter": shatter, "swing": swing,
-           "rolling": rolling, "scrape": scrape}
+           "rolling": rolling, "scrape": scrape, "squeal": squeal}
 
 
 # harvestwright: earshot https://github.com/Leonxlnx/earshot tier A 2026-12-03
@@ -1054,6 +1108,12 @@ ASK_RULES = [
                 "grind", "grinding", "friction", "slide", "sliding"}, {},
      {"material": dict({w: w for w in MATERIALS}, concrete="stone", tile="stone", table="wood"),
       "speed": {"slow": 0.2, "slowly": 0.2, "fast": 1.5, "quickly": 1.5},
+      "pressure": {"heavy": 0.9, "hard": 0.9, "light": 0.2, "lightly": 0.2}}),
+    ("squeal", {"squeal", "squeals", "squealing", "screech", "screeches", "screeching", "brakes", "chalkboard", "chalk"}, {},
+     {"kind": {"brake": "brake", "brakes": "brake", "car": "brake", "tyres": "brake", "tires": "brake", "chalk": "chalk",
+               "chalkboard": "chalk", "blackboard": "chalk", "hinge": "hinge", "door": "hinge", "gate": "hinge",
+               "glass": "glass", "rim": "glass", "wineglass": "glass"},
+      "speed": {"slow": 0.1, "slowly": 0.1, "fast": 0.6, "quickly": 0.6},
       "pressure": {"heavy": 0.9, "hard": 0.9, "light": 0.2, "lightly": 0.2}}),
     ("swing", {"swing", "swings", "swinging", "swung", "slash", "slashes", "slashing"}, {},
      {"thickness": {"sword": 0.006, "blade": 0.006, "knife": 0.004, "dagger": 0.004, "whip": 0.004, "club": 0.012, "golf": 0.012,
