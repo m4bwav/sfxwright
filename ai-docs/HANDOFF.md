@@ -1,14 +1,15 @@
 # sfxwright handoff
 
-State 2026-11-07, end of session 9. Public repo, v0.1.10, wiki at 0.1.8 (0.1.9 and 0.1.10 change references only).
+State 2026-12-11 (handoff updated after the squeal build). Earlier: 2026-11-07, end of session 9. Public repo, v0.1.10, wiki at 0.1.8 (0.1.9 and 0.1.10 change references only).
 Wiki at 0.1.28 since 2026-11-18 (synth ir, edit --op compress, new recipes, sequence --walkers, check --mono; 160 transcript commands replay clean). wiki-verify.py now takes SFX_REPO to point at a worktree.
 
 ## Waiting on Mark
 - Optional: books still missing, `books/sfx-wanted-books.md`.
 
 ## Owed, in order
-0. `rolling` and `scrape` (0.8.0, PR #66, from the SDT harvest 2026-12-11) are built and unheard: owe a listen (askwright page, seed 7 at two speeds and two radii), README players and wiki rows. Update the installed sfxwright plugin copy to 0.8.0.
-0. SDT models not yet built (harvest verdict adopt-partly, notes at `technique-harvest/ai-docs/sources/repo/elseviersoftwarex-softx-d-16-00016.md`): friction squeal (stick-slip bowed contact: door hinge, brake, chalk) and crumpling (paper, cans, foil). Build each clean-room from the papers (never the GPL C source), with tests, measured before and after, one PR, merged when checks pass.
+0. Listen page waiting on Mark: http://127.0.0.1:47631/s/42372c32197f/ (set D:/m4bwa/Claude/Projects/Ai/sfxwright-lab/contact/ask/sfx-contact-1; if down, `ask.py serve <set> --detach`). Rolling (4 takes), ball size, scrape (2), squeal (4 kinds), notes. Read with `ask.py read`; passes get README players and wiki rows, fails get rework.
+0. `squeal` (0.10.0, PR #69, released) is built, unheard; `check` flags CLICK on the brake take. Installed plugin is at 0.10.0.
+0. Crumpling (paper, cans, foil) not built (SDT harvest, adopt-partly; notes at `technique-harvest/ai-docs/sources/repo/elseviersoftwarex-softx-d-16-00016.md`). Clean-room from the papers (Houle and Sethna 1996 for event sizes), tests, before/after numbers, one PR, merged when checks pass.
 0. `shatter` and `swing` (0.7.0) passed a first listen (2026-12-11) and have README and wiki players and recipe rows. Still owed: a blind listen of seed 7 of each beside a model take. The wiki still describes 0.1.28 (8 check differences); updating it to 0.7.0 is its own job.
 0. `compare` (0.2.4) is uncalibrated against ears: listen to a pair near 4 dB before trusting FAR. The wiki has no `compare` entry yet.
 0. `scene` (0.2.2) is unheard: render a fly-by and an approach with real takes and listen before calling it good.
