@@ -4,6 +4,7 @@ WAV is read and written here. Any other format goes through ffmpeg when it is on
 Every number printed by measure() is a heuristic reading, never a verdict. See references/thresholds.md.
 
 compare() (reference against a re-encoded or re-synthesized copy): harvestwright: kevintngo-audio https://github.com/kevintngo/lumenwake tier - 2026-11-28
+win_db() (loudest short-window RMS): harvestwright: m1ckc3s-procedural-sounds https://github.com/m1ckc3s/procedural-sounds tier A 2026-12-11
 """
 import array
 import cmath
@@ -162,6 +163,25 @@ def percentile(values, q):
 
 def median(values):
     return percentile(values, 0.5)
+
+
+def win_db(mono, sr, win_s=0.05, hop_s=0.01):
+    """Loudest short-window RMS in dB: how loud a one-shot sounds. Whole-file RMS counts the silence around a
+    short tick and calls it quieter than a long chime that sounds as loud."""
+    n = len(mono)
+    if n == 0:
+        return -240.0
+    pre = [0.0] * (n + 1)
+    acc = 0.0
+    for i, v in enumerate(mono):
+        acc += v * v
+        pre[i + 1] = acc
+    w = max(1, int(round(sr * win_s)))
+    if n <= w:
+        return db(math.sqrt(acc / n))
+    h = max(1, int(round(sr * hop_s)))
+    best = max(pre[i + w] - pre[i] for i in range(0, n - w + 1, h))
+    return db(math.sqrt(best / w))
 
 
 def fft(x):
@@ -416,6 +436,7 @@ def measure(audio):
         r["silent"] = True
         return r
     r["rms_db"] = round(db(math.sqrt(sum(v * v for v in mono) / len(mono))), 2)
+    r["win_db"] = round(win_db(mono, sr), 2)
     r["dc_db"] = round(max(db(abs(sum(c) / len(c))) for c in audio.channels), 1)
     # An end reads its last sample, or a quarter of its last step so a cut on a zero crossing still shows. A fade reaches zero smoothly.
     r["first_db"] = round(max(db(max(abs(c[0]), abs(c[1] - c[0]) * 0.25)) for c in audio.channels), 1)

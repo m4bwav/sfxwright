@@ -25,6 +25,7 @@ needed only for `gen`; without it, `gen --workflow-out` writes the workflow to h
   avsync    sound against picture: audio onsets vs video motion, lag and match rate (needs ffmpeg)
   record-sheet  a recording plan for the sounds someone will record
   finish    level and format per destination       name     build or test a file name
+  level     level a set to one loudness: partial pull to a target, peak-safe, per-file offsets
   sheet     waveform PNG for looking               review   one clip to listen to, with times
   doc       cue sheet, implementation sheet or credits, from the list
   ship      can this project ship these sounds?    budget   disk and memory estimate per category
@@ -32,6 +33,7 @@ needed only for `gen`; without it, `gen --workflow-out` writes the workflow to h
 import argparse
 import csv
 import datetime
+import fnmatch
 import hashlib
 import io
 import itertools
@@ -53,7 +55,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sfx_audio as A  # noqa: E402
 import sfx_synth as S  # noqa: E402
 
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")
@@ -1523,6 +1525,68 @@ def cmd_finish(a):
     return res
 
 
+# level: harvestwright: m1ckc3s-procedural-sounds https://github.com/m1ckc3s/procedural-sounds tier A 2026-12-11
+def level_gain(win, peak, target, strength, ceiling, max_db=24.0):
+    """Gain in dB for one sound: pull its loudness `strength` of the way to target, never past the peak ceiling,
+    never more than max_db either way. Returns (gain_db, what limited it)."""
+    want = (target - win) * strength
+    g, by = want, "target"
+    if g > ceiling - peak:
+        g, by = ceiling - peak, "peak"
+    if g > max_db:
+        g, by = max_db, "clamp"
+    if g < -max_db:
+        g, by = -max_db, "clamp"
+    return g, by
+
+
+def _spread(vals):
+    return {"range_db": round(max(vals) - min(vals), 2), "p10_p90_db": round(A.percentile(vals, 0.9) - A.percentile(vals, 0.1), 2)}
+
+
+def cmd_level(a):
+    files = a.files
+    if len(files) == 1 and Path(files[0]).is_dir():
+        files = sorted(str(p) for p in Path(files[0]).iterdir() if p.suffix.lower() in (".wav", ".flac", ".ogg", ".mp3"))
+    if not files:
+        raise Fail("no files to level")
+    if not 0 <= a.strength <= 1:
+        raise Fail("--strength must be 0..1")
+    offsets = []
+    for o in a.offset or []:
+        if "=" not in o:
+            raise Fail("--offset takes PATTERN=dB, e.g. hover_*=-6")
+        pat, val = o.rsplit("=", 1)
+        offsets.append((pat, float(val)))
+    guard_edit(files, a.override_licence)
+    outdir = Path(a.out)
+    outdir.mkdir(parents=True, exist_ok=True)
+    rows, before, after = [], [], []
+    for f in files:
+        au = A.read_audio(f)
+        mono = au.mono()
+        peak = A.db(max((abs(v) for c in au.channels for v in c), default=0.0))
+        if peak < -200:
+            rows.append({"file": Path(f).name, "silent": True})
+            continue
+        win = A.win_db(mono, au.sr)
+        off = next((v for pat, v in offsets if fnmatch.fnmatch(Path(f).name, pat)), 0.0)
+        g, by = level_gain(win, peak, a.target + off, a.strength, a.ceiling)
+        k = A.undb(g)
+        outp = outdir / (Path(f).stem + ".wav")
+        A.write_wav(outp, A.Audio(au.sr, [[s * k for s in c] for c in au.channels]))
+        derive(outp, [f], {"op": "level", "gain_db": round(g, 2), "target_db": a.target + off, "strength": a.strength, "date": today()})
+        before.append(win)
+        after.append(win + g)
+        rows.append({"file": Path(f).name, "win_db": round(win, 2), "offset_db": off, "gain_db": round(g, 2),
+                     "win_after_db": round(win + g, 2), "peak_after_db": round(peak + g, 2), "limited_by": by})
+    if not before:
+        raise Fail("every file is silent")
+    return {"ok": True, "out": str(outdir), "target_db": a.target, "strength": a.strength, "files": rows,
+            "spread_before": _spread(before), "spread_after": _spread(after),
+            "note": "loudness is the loudest 50 ms window RMS; strength below 1 keeps some designed softness. Listen to the set after."}
+
+
 def cmd_name(a):
     if a.check:
         bad = []
@@ -1957,6 +2021,14 @@ def build_parser():
     c.add_argument("--sr", type=int)
     c.add_argument("--bits", type=int, default=24, choices=(16, 24))
     c.add_argument("--keep-ends", action="store_true", dest="keep_ends", help="skip trim and fades, as for a loop")
+    ov(c)
+    c = add("level", cmd_level)
+    c.add_argument("files", nargs="+")
+    c.add_argument("--out", required=True, help="folder for the levelled WAVs")
+    c.add_argument("--target", type=float, default=-18.0, help="loudness target, dB of the loudest 50 ms window RMS")
+    c.add_argument("--strength", type=float, default=0.75, help="0..1 of the way to target; 1 flattens every sound")
+    c.add_argument("--ceiling", type=float, default=-1.0, help="peak ceiling dBFS no gain may pass")
+    c.add_argument("--offset", action="append", help="PATTERN=dB on file names, e.g. hover_*=-6; first match wins")
     ov(c)
     c = add("name", cmd_name)
     c.add_argument("--check", nargs="+")

@@ -2,6 +2,8 @@
 
 Work in WAV or FLAC; encode last. A one-shot is levelled by gain, not compressed. Keep the untouched source and ship the finished copy.
 
+A set that plays side by side (UI clicks, hovers, pickups) is levelled before `finish`: `sfx.py level` measures each file's loudest 50 ms window RMS (whole-file RMS calls a short tick quiet because of its silence), moves it `--strength` of the way to `--target` (0.75 keeps some designed softness; 1 flattens every sound), clamps to 24 dB either way and stops at the `--ceiling` peak. `--offset PATTERN=dB` sets a quieter or louder class by file name, such as hovers 6 dB under. Then `finish` with a ceiling at or above the level ceiling, or it re-peaks each file and undoes the levelling.
+
 | `--dest` | Peak | Rate | Format |
 |---|---|---|---|
 | game-sfx, unity | -3 dBFS | 48 kHz | wav |
