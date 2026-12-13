@@ -26,6 +26,14 @@ class Contact(unittest.TestCase):
             cs = [centroid(S.rolling(SR, random.Random(seed), radius=r)) for r in (0.5, 8.0)]
             self.assertGreater(cs[0], cs[1])
 
+    def test_rolling_size_reads_at_both_speeds(self):
+        # listen 2026-12-12: the slow marble sounded too heavy and the fast big ball was all boom
+        for seed in (1, 2, 3):
+            slow = [centroid(S.rolling(SR, random.Random(seed), speed=0.2, radius=r)) for r in (0.5, 8.0)]
+            self.assertGreater(slow[0] / slow[1], 4.0)
+            fast_big = centroid(S.rolling(SR, random.Random(seed), speed=2.0, radius=8.0))
+            self.assertGreater(fast_big / slow[1], 1.8)
+
     def test_scrape_faster_or_rougher_is_brighter(self):
         for seed in (1, 2, 3):
             cs = [centroid(S.scrape(SR, random.Random(seed), speed=s)) for s in (0.2, 0.8, 2.0)]
