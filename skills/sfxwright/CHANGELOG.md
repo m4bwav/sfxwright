@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.2, 2026-12-12
+
+`synth rolling` second rework after Mark's listen (page sfx-contact-2): fast scrape passed; of the four rolling takes, slow big ball and fast small ball passed; slow small ball and fast big ball needed work; ball size still read only faintly. The slow marble was 77 % under 250 Hz, almost all the floor's 180 Hz wood mode, because `_body` normalises each mode and so drops the excitation's brightness. `_body` gains `tilt` (default 0, other recipes unchanged); rolling tilts toward the high modes and cuts the rumble for a light, slow ball. A heavy, fast ball gets a 250 to 1200 Hz roar band on top of the boom. Both changes fade to nothing at 1.2 m/s or 2 cm, so the two passing takes are unchanged. Seed 7 centroids: slow marble 398 to 832 Hz, fast big ball 133 to 271 Hz (250 to 1000 Hz share 9 % to 37 %), the two passing takes within 6 Hz. New test on seeds 1 to 3. Unheard until page sfx-contact-3.
+
 ## 0.12.1, 2026-12-12
 
 `synth rolling` and `synth scrape` reworked after Mark's listen (page sfx-contact-1): rolling failed, ball size was only faint, fast scrape was off; slow scrape passed. Rolling now filters the contact force by a Hertz-style contact band (2400 Hz over radius, rising with speed), rings the floor lower under a bigger ball, and weights a low rumble by radius: seed 7 centroids went from 1501/1342 Hz (0.5 cm/8 cm, slow) to 936/234 Hz. Scrape low-passes its direct grain at a cutoff that rises with the square root of speed and with roughness and caps at 3500 Hz: fast seed 7 went from 6786 to 4594 Hz. Tests unchanged and passing (tuning seeds 1 to 3, seed 7 held out). The rolling README player is removed until the rework passes a listen (page sfx-contact-2). Squeal: only chalk passed; hinge, brake and glass are owed a rework.

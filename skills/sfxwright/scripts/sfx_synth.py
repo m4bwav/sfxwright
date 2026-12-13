@@ -927,8 +927,10 @@ def _read_surface(table, pos):
     return out
 
 
-def _body(exc, material, sr, rng, size=1.0, damp=1.0):
-    """Ring an excitation through the material's modes (the MATERIALS table), each normalised and weighted down the series."""
+def _body(exc, material, sr, rng, size=1.0, damp=1.0, tilt=0.0):
+    """Ring an excitation through the material's modes (the MATERIALS table), each normalised and weighted down the series.
+
+    tilt above 0 favours the high modes (a light contact barely moves the low ones)."""
     modes = MATERIALS.get(material)
     if not modes:
         raise ValueError("material must be one of " + ", ".join(sorted(MATERIALS)))
@@ -936,8 +938,11 @@ def _body(exc, material, sr, rng, size=1.0, damp=1.0):
     for i, (f, t) in enumerate(modes):
         res = _resonator(exc, f / size * rng.uniform(0.985, 1.015), max(0.004, t * damp), sr)
         top = max(abs(v) for v in res) or 1.0
-        parts.append((rng.uniform(0.6, 1.0) / (i + 1) ** 0.7 / top, 0, res))
+        parts.append((rng.uniform(0.6, 1.0) / (i + 1) ** 0.7 / top * (f / 1000.0) ** tilt, 0, res))
     return _mix(len(exc), *parts)
+
+
+RUMBLE_CUT, RING_TILT, ROAR_GAIN, ROAR_LO, ROAR_HI = 0.8, 0.8, 30.0, 250.0, 1200.0  # tuned by ear, 2026-12-12
 
 
 def rolling(sr, rng, material="wood", speed=0.5, radius=2.0, seconds=2.5, bumps=0.3):
@@ -977,10 +982,17 @@ def rolling(sr, rng, material="wood", speed=0.5, radius=2.0, seconds=2.5, bumps=
     # Hertz contact: a bigger ball stays in contact longer, so the force pulse is smoother and the sound darker
     contact = min(6000.0, 2400.0 / radius * (0.3 + 0.7 * speed ** 0.7))
     exc = _lp(_lp(exc, contact, sr), contact, sr)
-    ring = _body(exc, material, sr, rng, size=1.0 + 0.15 * radius, damp=0.6)  # the floor rings lower under a heavy ball
+    ring = _body(exc, material, sr, rng, size=1.0 + 0.15 * radius, damp=0.6,
+                 tilt=RING_TILT * max(0.0, 1.0 - radius / 2.0) * max(0.0, 1.0 - (speed - 0.2) / 1.0))  # the floor rings lower under a heavy ball
     rumble = _lp(_lp(exc, (60 + 120 * speed) / math.sqrt(radius / 2.0), sr), 400, sr)
     gain = (0.4 + 0.6 * min(1.0, speed)) * (0.7 + 0.3 * min(1.0, radius / 4.0))
-    out = _mix(n, (1.0, 0, ring), (0.3 * speed, 0, _hp(exc, 1500, sr)), ((4.0 + 0.6 * radius) / (1.0 + 0.6 * speed), 0, rumble))
+    # a light ball rolling slowly barely shakes the floor: less rumble, so it reads small (listen 2026-12-12)
+    light = 1.0 - RUMBLE_CUT * max(0.0, 1.0 - radius / 2.0) * max(0.0, 1.0 - (speed - 0.2) / 1.0)
+    # a heavy ball rolling fast roars in the low mids on top of the boom (listen 2026-12-12)
+    roar_w = ROAR_GAIN * max(0.0, speed - 0.5) * max(0.0, (radius - 2.0) / 6.0)
+    roar = _hp(_lp(_lp(exc, ROAR_HI, sr), ROAR_HI, sr), ROAR_LO, sr) if roar_w > 0 else [0.0] * n
+    out = _mix(n, (1.0, 0, ring), (0.3 * speed, 0, _hp(exc, 1500, sr)),
+               (light * (4.0 + 0.6 * radius) / (1.0 + 0.6 * speed), 0, rumble), (roar_w, 0, roar))
     fade = int(0.08 * sr)
     out = [v * gain * min(1.0, i / fade, (n - i) / fade) for i, v in enumerate(out)]
     return _finish(_hp(out, 40, sr), sr, peak=0.3 + 0.4 * min(1.0, speed), fade_ms=20)
