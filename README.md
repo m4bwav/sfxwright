@@ -38,10 +38,6 @@ https://github.com/user-attachments/assets/263b5810-6a0b-4f37-b746-a3a611a958fa
 
 https://github.com/user-attachments/assets/b6a1cc0e-7d05-43ba-a439-fe3154254f1d
 
-**Ball rolling on wood**: `sfx.py synth rolling --seed 7`
-
-https://github.com/user-attachments/assets/030052c8-66bc-400a-be45-a73921cdfd87
-
 **UI confirm**: `sfx.py patch render patches/ui_confirm.json --seed 7`
 
 https://github.com/user-attachments/assets/af4dee1e-84a9-41c4-aa13-985c74df3b40
