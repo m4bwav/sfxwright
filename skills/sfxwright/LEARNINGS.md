@@ -38,3 +38,5 @@ Trigger: Musimathics build. An FM bell (carrier 440 Hz, ratio 1.4, index 6 decay
 
 ## 2026-11-19 ffmpeg afir cut every convolve tail
 Trigger: books round 6, Wilson's "pad silence before reverb". `edit --op convolve` output was exactly as long as the dry input: afir stops when its first input ends, so the reverb tail was cut. Fix: `apad=pad_dur=<IR seconds>` before afir. A whole-file RMS comparison then reads about 4 dB low because the file is longer; compare energy instead.
+
+- 2026-12-12 `body-normalises-modes`: `_body` scales each mode to the same peak, so a darker or brighter excitation does not change which modes dominate; the floor's lowest mode wins. To make size or speed audible through the body, pass `tilt` (or weight the mix), do not only filter the excitation. Found on the rolling marble take (listen sfx-contact-2).
