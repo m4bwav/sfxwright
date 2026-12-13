@@ -24,6 +24,7 @@ level (set loudness levelling): harvestwright: m1ckc3s-procedural-sounds https:/
   loop      make a seamless loop and score the seam
   place     lay sounds on a timeline by their sync points and report frame errors
   scene     move sources through a room by a plan: pan, distance, reverb send (stereo)
+  onsets    onset times; --truth scores recall per SNR band     mixtest  known-placement mixes for that
   avsync    sound against picture: audio onsets vs video motion, lag and match rate (needs ffmpeg)
   record-sheet  a recording plan for the sounds someone will record
   finish    level and format per destination       name     build or test a file name
@@ -60,7 +61,7 @@ import sfx_patch as PT  # noqa: E402
 import sfx_daw as DAW  # noqa: E402
 import sfx_fit as FIT  # noqa: E402
 
-VERSION = "0.12.2"
+VERSION = "0.13.0"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")
@@ -591,6 +592,20 @@ def cmd_fit(a):
         chans, sr = PT.render(p)
         A.write_wav(a.render, A.Audio(sr, chans))
         res["render"] = a.render
+    if a.floor:
+        # harvestwright: earshot-render-floor https://github.com/Leonxlnx/earshot tier - 2026-12-13
+        # A patch with noise in it cannot match the sample closer than two of its own renders match each other.
+        r1, sr1 = PT.render(p, seed=11)
+        r2, sr2 = PT.render(p, seed=12)
+        try:
+            fl = A.compare(A.Audio(sr1, r1), A.Audio(sr2, r2), max_s=p["x-fit"]["measured"].get("length_s", 30.0) + 0.05)
+        except A.AudioError as e:
+            raise Fail("fit --floor: %s" % e)
+        raw = res["fit"]["band_db"]
+        res["floor"] = {"band_db": fl["band_db"], "env_r": fl["env_r"], "seeds": [11, 12]}
+        res["excess_band_db"] = round(raw - fl["band_db"], 2)
+        res["far_raw"] = raw > A.LIMITS["compare_band_db"]
+        res["far"] = res["excess_band_db"] > A.LIMITS["compare_band_db"]
     res["note"] = "a sketch, not a copy: listen beside the sample"
     return res
 
@@ -853,13 +868,111 @@ def cmd_timing(a):
 # harvestwright: kevintngo-audio https://github.com/kevintngo/lumenwake tier - 2026-11-28
 def cmd_compare(a):
     """Reference against a re-encoded or re-synthesized copy; the flags are hints to listen, never a verdict."""
-    r = A.compare(A.read_audio(a.ref), A.read_audio(a.test), floor_db=a.floor, max_s=a.seconds)
+    test = A.read_audio(a.test)
+    r = A.compare(A.read_audio(a.ref), test, floor_db=a.floor, max_s=a.seconds)
+    band, env_short = r["band_db"], A.LIMITS["compare_env_r"] - r["env_r"]
+    extra = {}
+    if a.model_floor:
+        # harvestwright: earshot-render-floor https://github.com/Leonxlnx/earshot tier - 2026-12-13
+        # Model floor: the same metrics between two renders of the same model with different seeds. Only the gap
+        # above that floor is error the model could fix; the flags read the gap when a floor is given.
+        fl = A.compare(test, A.read_audio(a.model_floor), floor_db=a.floor, max_s=a.seconds)
+        extra = {"model_floor": {"file": a.model_floor, "band_db": fl["band_db"], "env_r": fl["env_r"]},
+                 "excess_band_db": round(r["band_db"] - fl["band_db"], 2), "excess_env_r": round(fl["env_r"] - r["env_r"], 3)}
+        band = extra["excess_band_db"]
+        env_short = extra["excess_env_r"] - (1 - A.LIMITS["compare_env_r"])
     flags = []
-    if r["band_db"] > A.LIMITS["compare_band_db"]:
+    if band > A.LIMITS["compare_band_db"]:
         flags.append("FAR")
-    if r["env_r"] < A.LIMITS["compare_env_r"]:
+    if env_short > 0:
         flags.append("ENV_DRIFT")
-    return dict({"ok": True, "ref": a.ref, "test": a.test}, flags=flags, **r)
+    return dict({"ok": True, "ref": a.ref, "test": a.test}, flags=flags, **dict(r, **extra))
+
+
+# harvestwright: earshot-placement-mixes https://github.com/Leonxlnx/earshot tier - 2026-12-13
+# Ground truth for the onset detector, written fresh from our notes: one-shots laid over a bed at known times and
+# known SNR, then recall per SNR band, precision and timing error. Tune on some seeds, judge on a seed kept aside.
+def _first_onset(m, sr, rel_db=-30.0):
+    top = max((abs(v) for v in m), default=0.0)
+    th = top * 10 ** (rel_db / 20)
+    return next((k for k, v in enumerate(m) if abs(v) > th), 0)
+
+
+def cmd_mixtest(a):
+    hits = sorted(Path(a.hits).glob("*.wav")) if Path(a.hits).is_dir() else [Path(a.hits)]
+    if not hits:
+        raise Fail("mixtest: no .wav in %s" % a.hits)
+    bed_au = A.read_audio(a.bed)
+    sr = bed_au.sr
+    shots = []
+    for h in hits:
+        au = A.read_audio(h)
+        m = au.mono() if au.sr == sr else resample_linear(au.mono(), au.sr / sr)
+        shots.append((h.name, m))
+    snrs = [float(v) for v in a.snr.split(",")]
+    rng = random.Random("mixtest:%s" % a.seed)
+    gap = max(a.gap, max(len(m) for _, m in shots) / sr * 0.5)
+    total = int((a.count * gap + 1.0) * sr)
+    bed = bed_au.mono()
+    bed = [bed[i % len(bed)] for i in range(total)]  # loop a short bed
+    btop = max(abs(v) for v in bed) or 1.0
+    mix = [v * 0.25 / btop for v in bed]
+    bed_only = list(mix)
+    truth, t = [], 0.5
+    for k in range(a.count):
+        name, m = shots[rng.randrange(len(shots))]
+        snr = snrs[k % len(snrs)]
+        start = int((t + rng.uniform(0, gap * 0.4)) * sr)
+        on = _first_onset(m, sr)
+        # SNR: the hit's loudest 50 ms against the bed's level over the same stretch of the mix
+        span = bed_only[start:start + max(len(m), int(0.05 * sr))]
+        bed_db = A.db(math.sqrt(sum(v * v for v in span) / max(1, len(span))))
+        g = A.undb(bed_db + snr - A.win_db(m, sr))
+        for i, v in enumerate(m):
+            if start + i < total:
+                mix[start + i] += g * v
+        truth.append({"t": round((start + on) / sr, 4), "snr_db": snr, "file": name})
+        t += gap
+    top = max(abs(v) for v in mix) or 1.0
+    if top > 0.9:
+        mix = [v * 0.9 / top for v in mix]
+    d = Path(a.out)
+    d.mkdir(parents=True, exist_ok=True)
+    A.write_wav(d / "mix.wav", A.Audio(sr, [mix]))
+    (d / "truth.json").write_bytes(json.dumps({"seed": a.seed, "sr": sr, "bed": str(a.bed), "hits": truth}, indent=1).encode())
+    return {"ok": True, "mix": str(d / "mix.wav"), "truth": str(d / "truth.json"), "hits": len(truth), "seconds": round(total / sr, 2)}
+
+
+def score_onsets(found, truth, tol_s):
+    """Greedy nearest match inside tol_s. Returns recall overall and per SNR band, precision and timing error."""
+    used, errs, per = set(), [], {}
+    for h in sorted(truth, key=lambda h: h["t"]):
+        best = None
+        for j, f in enumerate(found):
+            if j not in used and abs(f - h["t"]) <= tol_s and (best is None or abs(f - h["t"]) < abs(found[best] - h["t"])):
+                best = j
+        band = per.setdefault(str(h.get("snr_db")), [0, 0])
+        band[1] += 1
+        if best is not None:
+            used.add(best)
+            band[0] += 1
+            errs.append((found[best] - h["t"]) * 1000)
+    ab = sorted(abs(e) for e in errs)
+    return {"recall": round(len(errs) / max(1, len(truth)), 3),
+            "recall_by_snr": {k: round(v[0] / v[1], 3) for k, v in sorted(per.items(), key=lambda kv: float(kv[0]))},
+            "precision": round(len(used) / max(1, len(found)), 3), "found": len(found), "truth": len(truth),
+            "timing_ms_median": round(A.median(ab), 1) if ab else None,
+            "timing_ms_p90": round(A.percentile(ab, 90), 1) if ab else None}
+
+
+def cmd_onsets(a):
+    au = A.read_audio(a.file)
+    found = A.onsets(au.mono(), au.sr, a.merge_ms, a.rise_db)
+    if not a.truth:
+        return {"ok": True, "onsets": found}
+    truth = json.loads(Path(a.truth).read_text(encoding="utf-8"))
+    truth = truth["hits"] if isinstance(truth, dict) else truth
+    return dict({"ok": True, "file": a.file, "tol_ms": a.tol_ms, "merge_ms": a.merge_ms, "rise_db": a.rise_db}, **score_onsets(found, truth, a.tol_ms / 1000))
 
 
 def cmd_degrade(a):
@@ -1740,6 +1853,12 @@ def cmd_sheet(a):
 
 
 def cmd_review(a):
+    if a.score:
+        return review_score(a.score, a.answers)
+    if a.blind:
+        return review_blind(a)
+    if not a.files or not a.out:
+        raise Fail("review needs FILES and --out (or --blind --pairs, or --score DIR)")
     clips = [A.read_audio(f) for f in a.files]
     sr = clips[0].sr
     gap = [0.0] * int(a.gap * sr)
@@ -1757,6 +1876,98 @@ def cmd_review(a):
         x.extend(gap)
     A.write_wav(a.out, A.Audio(sr, [x]), bits=16)
     return {"ok": True, "out": a.out, "index": times}
+
+
+# harvestwright: earshot-blind-kit https://github.com/Leonxlnx/earshot tier - 2026-12-13
+# A fair blind A/B kit for real-vs-made pairs, written fresh from our notes: same cut rule for both clips, matched on
+# the loudest 400 ms, a shared true-peak cap, the real clip first on exactly half the trials, a key apart from a
+# report that is safe to open, and a one-sided binomial score.
+def _cut(m, sr, floor_db=-50.0, fade_ms=5.0):
+    """From the first to the last sample above floor_db under the peak, with short fades."""
+    top = max((abs(v) for v in m), default=0.0)
+    if top <= 0:
+        raise Fail("review --blind: a silent clip")
+    th = top * 10 ** (floor_db / 20)
+    i = next(k for k, v in enumerate(m) if abs(v) > th)
+    j = len(m) - next(k for k, v in enumerate(reversed(m)) if abs(v) > th)
+    x = list(m[i:j])
+    f = max(1, int(fade_ms * sr / 1000))
+    for k in range(min(f, len(x))):
+        x[k] *= k / f
+        x[-1 - k] *= k / f
+    return x
+
+
+def _true_peak_db(x):
+    """Peak with 4x linear oversampling: a cheap stand-in for a true-peak meter."""
+    top = 0.0
+    for p, q in zip(x, x[1:]):
+        for t in (0.0, 0.25, 0.5, 0.75):
+            top = max(top, abs(p + (q - p) * t))
+    return A.db(max(top, 1e-12))
+
+
+def review_blind(a):
+    if not a.pairs or not a.out:
+        raise Fail("review --blind needs --pairs REAL,MADE ... and --out DIR")
+    pairs = [pr.split(",") for pr in a.pairs]
+    if any(len(pr) != 2 for pr in pairs):
+        raise Fail("each --pairs item is REAL,MADE")
+    rng = random.Random("blind:%s" % a.seed)
+    n = len(pairs)
+    first = [True] * (n // 2) + [False] * (n // 2) + ([rng.random() < 0.5] if n % 2 else [])
+    rng.shuffle(first)
+    d = Path(a.out)
+    d.mkdir(parents=True, exist_ok=True)
+    key, clean = [], []
+    for t, ((real, made), real_first) in enumerate(zip(pairs, first), 1):
+        clips = []
+        for f in (real, made):
+            au = A.read_audio(f)
+            clips.append((_cut(au.mono(), au.sr), au.sr))
+        sr = clips[0][1]
+        xs = [c if s == sr else resample_linear(c, s / sr) for c, s in clips]
+        if not a.no_match:
+            loud = [A.win_db(x, sr, win_s=0.4) for x in xs]
+            xs = [[v * A.undb(-L) for v in x] for x, L in zip(xs, loud)]
+        cap = max(_true_peak_db(x) for x in xs)
+        g = A.undb(-1.5 - cap)  # one gain for both, so the match holds and nothing passes -1 dBTP
+        xs = [[v * g for v in x] for x in xs]
+        order = xs if real_first else xs[::-1]
+        for letter, x in zip("AB", order):
+            A.write_wav(d / ("t%02d_%s.wav" % (t, letter)), A.Audio(sr, [x]), bits=24)
+        la, lb = (A.win_db(x, sr, win_s=0.4) for x in order)
+        pa, pb = (_true_peak_db(x) for x in order)
+        flags = []
+        if abs(la - lb) > 0.5:
+            flags.append("LOUDNESS")
+        if max(pa, pb) > -1.0:
+            flags.append("PEAK")
+        clean.append({"trial": t, "loud_a_db": round(la, 2), "loud_b_db": round(lb, 2), "diff_lu": round(abs(la - lb), 2),
+                      "true_peak_a_db": round(pa, 2), "true_peak_b_db": round(pb, 2),
+                      "seconds_a": round(len(order[0]) / sr, 3), "seconds_b": round(len(order[1]) / sr, 3), "flags": flags})
+        key.append({"trial": t, "real": "A" if real_first else "B", "real_file": real, "made_file": made})
+    (d / "key.json").write_bytes(json.dumps({"seed": a.seed, "question": "which one is the real recording?", "trials": key}, indent=1).encode())
+    ok = not any(c["flags"] for c in clean)
+    (d / "clean.json").write_bytes(json.dumps({"clean": ok, "trials": clean}, indent=1).encode())
+    return {"ok": True, "out": str(d), "trials": n, "clean": ok, "flagged": [c["trial"] for c in clean if c["flags"]],
+            "note": "play tNN_A then tNN_B; answer which is real; do not open key.json until scored"}
+
+
+def binom_tail(hits, n):
+    """One-sided p: the chance of hits or more right out of n by guessing."""
+    return sum(math.comb(n, k) for k in range(hits, n + 1)) / 2 ** n
+
+
+def review_score(folder, answers):
+    key = json.loads((Path(folder) / "key.json").read_text(encoding="utf-8"))["trials"]
+    ans = re.sub(r"[^AB]", "", (answers or "").upper())
+    if len(ans) != len(key):
+        raise Fail("review --score: %d answers for %d trials" % (len(ans), len(key)))
+    hits = sum(1 for k, x in zip(key, ans) if k["real"] == x)
+    p = binom_tail(hits, len(key))
+    return {"ok": True, "hits": hits, "n": len(key), "p": round(p, 4),
+            "reading": "told apart (p < 0.05)" if p < 0.05 else "not told apart at this n"}
 
 
 # ---- documents ----
@@ -1982,6 +2193,7 @@ def build_parser():
     c.add_argument("--name")
     c.add_argument("--render", help="also render the fitted patch to this WAV")
     c.add_argument("--quick", action="store_true", help="one layer, no refinement")
+    c.add_argument("--floor", action="store_true", help="render seeds 11 and 12, report their distance as the floor and the excess above it")
     ov(c)
     c = add("daw", cmd_daw, help="find Audacity, LMMS or Ardour; export takes as their project files; embed bext provenance")
     c.add_argument("action", choices=("detect", "export", "open", "bext"))
@@ -2047,6 +2259,21 @@ def build_parser():
     c.add_argument("test")
     c.add_argument("--floor", type=float, default=50.0, help="dB under the reference's loudest band cell that still counts")
     c.add_argument("--seconds", type=float, default=30.0, help="compare at most this much from the start")
+    c.add_argument("--model-floor", metavar="TEST2", help="a second render of TEST with another seed: report the floor and judge the excess")
+    c = add("onsets", cmd_onsets, help="onset times; with --truth, recall per SNR band, precision and timing error")
+    c.add_argument("file")
+    c.add_argument("--truth", help="truth.json from mixtest")
+    c.add_argument("--tol-ms", type=float, default=30.0)
+    c.add_argument("--merge-ms", type=float, default=100.0)
+    c.add_argument("--rise-db", type=float, default=10.0, help="dB the level must jump over its local median; 10 from known-placement mixes, see references/thresholds.md")
+    c = add("mixtest", cmd_mixtest, help="lay one-shots over a bed at known times and SNR: mix.wav and truth.json")
+    c.add_argument("--hits", required=True, help="a folder of one-shot WAVs, or one WAV")
+    c.add_argument("--bed", required=True)
+    c.add_argument("--snr", default="-9,-3,3,9", help="dB values, cycled over the hits")
+    c.add_argument("--count", type=int, default=40)
+    c.add_argument("--gap", type=float, default=0.6, help="seconds between hits, at least half the longest hit")
+    c.add_argument("--seed", type=int, default=1)
+    c.add_argument("--out", required=True)
     c = add("degrade", cmd_degrade)
     c.add_argument("input")
     c.add_argument("out")
@@ -2155,8 +2382,14 @@ def build_parser():
     c.add_argument("--out", required=True)
     c.add_argument("--width", type=int, default=900)
     c = add("review", cmd_review)
-    c.add_argument("files", nargs="+")
-    c.add_argument("--out", required=True)
+    c.add_argument("files", nargs="*")
+    c.add_argument("--out")
+    c.add_argument("--blind", action="store_true", help="blind A/B kit from --pairs REAL,MADE into --out DIR, with key.json and clean.json")
+    c.add_argument("--pairs", nargs="+", metavar="REAL,MADE")
+    c.add_argument("--seed", type=int, default=1)
+    c.add_argument("--no-match", action="store_true", help="blind: skip loudness matching (to test the clean report)")
+    c.add_argument("--score", metavar="DIR", help="score answers against DIR/key.json: hits, n, one-sided binomial p")
+    c.add_argument("--answers", help="one letter per trial, e.g. ABBA")
     c.add_argument("--gap", type=float, default=0.6)
     c.add_argument("--match", action="store_true", help="match peaks for a fair listen")
     c = add("doc", cmd_doc)

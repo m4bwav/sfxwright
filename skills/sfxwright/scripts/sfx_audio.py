@@ -246,7 +246,7 @@ def rms_frames(mono, size):
     return out
 
 
-def onsets(mono, sr, merge_ms=100.0):
+def onsets(mono, sr, merge_ms=100.0, rise_db=12.0):
     """Measured onset times in seconds: rise-only envelope change, moving-median threshold, merged by a minimum gap."""
     env, hop = envelope(mono, sr, 3.0)
     if len(env) < 4:
@@ -260,7 +260,7 @@ def onsets(mono, sr, merge_ms=100.0):
     for i in range(1, len(nov) - 1):
         lo = max(0, i - span)
         base = median(nov[lo:i + span])
-        if nov[i] >= nov[i - 1] and nov[i] >= nov[i + 1] and nov[i] > base + 12 and env[i] > peak_db - 40:
+        if nov[i] >= nov[i - 1] and nov[i] >= nov[i + 1] and nov[i] > base + rise_db and env[i] > peak_db - 40:
             t = i * hop / sr
             if t - last >= merge_ms / 1000:
                 times.append(round(max(0.0, t - win * hop / sr), 4))

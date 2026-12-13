@@ -7,6 +7,7 @@ Wiki at 0.1.28 since 2026-11-18 (synth ir, edit --op compress, new recipes, sequ
 - Optional: books still missing, `books/sfx-wanted-books.md`.
 
 ## Owed, in order
+0. Earshot deep (0.13.0, 2026-12-13): riser, downlifter, subdrop unheard; blind kit not yet answered by a person; avsync/timing/layer still at onset rise 12 dB. See log 2026-12-13-earshot-deep.md.
 0. `fit` and `daw` (0.12.0, 2026-12-12): fitted patches unheard; Audacity 4 .lof import unconfirmed (first-run wizard open); fitter lacks filter sweeps, LFOs, FM. See log 2026-12-12-fit-and-daw.md.
 0. Listen page waiting on Mark: http://127.0.0.1:47631/s/3440ed820eac/ (set D:/m4bwa/Claude/Projects/Ai/sfxwright-lab/contact/ask/sfx-contact-3, clips in contact/clips3; if down, `ask.py serve <set> --detach`). Rolling second rework (0.12.2, PR #75, released): takes 1 (slow marble) and 4 (fast big ball) reworked, 2 and 3 unchanged. Pass: rolling README player back (seed 7), replace the wiki gallery rolling audio. Fail: try a separate ball mode plus rotation AM. Fast scrape passed on sfx-contact-2 (acted on; log 2026-12-12-220000-rolling-rework-2.md).
 0. Squeal rework: on sfx-contact-1 only chalk passed; hinge, brake and glass failed. Rework those three (brake also flags CLICK), then a listen page. Remove their README and wiki players until they pass if any exist.
