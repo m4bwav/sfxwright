@@ -1077,17 +1077,122 @@ def squeal(sr, rng, kind="hinge", speed=0.3, pressure=0.5, seconds=1.2):
     return _finish(_hp(out, 80, sr), sr, peak=0.3 + 0.3 * pressure, fade_ms=20)
 
 
+# harvestwright: earshot-motion-recipes https://github.com/Leonxlnx/earshot tier - 2026-12-13
+# Motion-design moves (riser, downlifter, sub drop), written fresh from our notes on their anatomy; no earshot code or
+# preset numbers. Every parameter below is our own starting point.
+def _sweep_bp(x, centres, q, sr):
+    """Band-pass with a centre that moves per sample (RBJ constant peak gain, recomputed each sample)."""
+    y1 = y2 = 0.0
+    out = []
+    for v, f in zip(x, centres):
+        w = 2 * math.pi * min(f, sr * 0.45) / sr
+        al = math.sin(w) / (2 * q)
+        y = (al * v + 2 * math.cos(w) * y1 - (1 - al) * y2) / (1 + al)
+        y2, y1 = y1, y
+        out.append(y)
+    return out
+
+
+def _sweep_lp(x, cuts, sr, poles=2):
+    """One-pole low-pass, repeated, with a cutoff that moves per sample."""
+    for _ in range(poles):
+        y, out = 0.0, []
+        for v, f in zip(x, cuts):
+            y += (1 - math.exp(-2 * math.pi * f / sr)) * (v - y)
+            out.append(y)
+        x = out
+    return x
+
+
+def _shepard(sr, n, base, rise, octaves=6):
+    """Octave-spaced sines under a bell over log frequency; `rise` (octaves climbed by each sample) can climb forever."""
+    out = [0.0] * n
+    for k in range(octaves):
+        ph = 0.0
+        for i in range(n):
+            pos = (k + rise[i]) % octaves
+            w = math.exp(-0.5 * ((pos - octaves / 2) / (octaves / 5)) ** 2)
+            ph += 2 * math.pi * base * 2 ** pos / sr
+            out[i] += w * math.sin(ph)
+    top = max(abs(v) for v in out) or 1.0
+    return [v / top for v in out]
+
+
+def riser(sr, rng, seconds=2.0, curve=3.0, shepard=0.0, lo=200.0, hi=8000.0, base=110.0, semitones=12.0):
+    """Build-up into a hit: noise band opening lo to hi, saw gliding up, tremolo speeding 1 to 8 Hz, level -20 to 0 dB on x^(curve/2), the rest on an accelerating x^curve."""
+    n = max(1, int(seconds * sr))
+    acc = [(i / n) ** max(0.5, curve) for i in range(n)]
+    cs = [lo * (hi / lo) ** a for a in acc]
+    noise = _sweep_bp(_sweep_bp(_noise(n, rng), cs, 1.4, sr), cs, 1.4, sr)  # two passes: steep skirts keep the start dark
+    nt = max(abs(v) for v in noise) or 1.0
+    if shepard:
+        tone = _shepard(sr, n, base / 4, [a * semitones / 12 for a in acc])
+    else:
+        tone, ph = [], 0.0
+        for a in acc:
+            ph = (ph + base * 2 ** (a * semitones / 12) / sr) % 1.0
+            tone.append(2 * ph - 1)
+    tone = _sweep_lp(tone, [400.0 * 20 ** a for a in acc], sr)  # the tone opens with the noise
+    out, tp = [], 0.0
+    for i, a in enumerate(acc):
+        tp += 2 * math.pi * (1 + 7 * a) / sr
+        trem = 1 - 0.35 * a * (0.5 + 0.5 * math.sin(tp))
+        # level rides a gentler curve than the filter: on x^3 alone the first half barely moves and reads flat
+        g = 10 ** ((-20 + 20 * (i / n) ** max(1.0, curve / 2)) / 20)
+        out.append(g * trem * (0.65 * noise[i] / nt + 0.35 * tone[i]))
+    return _finish(out, sr, fade_ms=4, attack_ms=30)
+
+
+def downlifter(sr, rng, seconds=1.5, curve=3.0, lo=200.0, hi=8000.0, base=220.0, semitones=12.0, decay=4.0):
+    """Fall after a hit: the riser mirrored on (1-x)^curve, so most change comes first; filter closes, pitch falls, level decays."""
+    n = max(1, int(seconds * sr))
+    g = [(1 - i / n) ** max(0.5, curve) for i in range(n)]
+    cs = [lo * (hi / lo) ** v for v in g]
+    noise = _sweep_bp(_sweep_bp(_noise(n, rng), cs, 1.4, sr), cs, 1.4, sr)
+    nt = max(abs(v) for v in noise) or 1.0
+    tone, ph = [], 0.0
+    for v in g:
+        ph = (ph + base * 2 ** ((v - 1) * semitones / 12) / sr) % 1.0
+        tone.append(2 * ph - 1)
+    tone = _sweep_lp(tone, [400.0 * 20 ** v for v in g], sr)
+    out = []
+    for i, v in enumerate(g):
+        lvl = 10 ** ((-24 * (1 - v)) / 20) * math.exp(-decay * i / n)
+        out.append(lvl * (0.65 * noise[i] / nt + 0.35 * tone[i]))
+    return _finish(out, sr, fade_ms=30, attack_ms=3)
+
+
+def subdrop(sr, rng, seconds=1.2, from_hz=90.0, to_hz=30.0, harmonic=0.25, decay=2.5):
+    """Sub drop: a sine gliding from_hz down to to_hz, a soft 2nd harmonic so small speakers hear it, a closing low-pass and a decay."""
+    n = max(1, int(seconds * sr))
+    out, ph, y = [], 0.0, 0.0
+    for i in range(n):
+        t = i / n
+        f = from_hz * (to_hz / from_hz) ** (t ** 0.6)
+        ph += 2 * math.pi * f / sr
+        v = math.sin(ph) + harmonic * (1 - 0.7 * t) * math.sin(2 * ph)
+        cut = 400.0 * (80.0 / 400.0) ** t
+        y += (1 - math.exp(-2 * math.pi * cut / sr)) * (v - y)
+        out.append(y * math.exp(-decay * t))
+    return _finish(out, sr, fade_ms=20, attack_ms=4)
+
+
 RECIPES = {"shaker": shaker, "modal": modal, "footstep": footstep, "click": click, "switch": switch, "beep": beep, "wind": wind,
            "fire": fire, "explosion": explosion, "whoosh": whoosh, "creak": creak, "retro": retro,
            "bubbles": bubbles, "rain": rain, "motor": motor, "cricket": cricket, "pluck": pluck, "ir": ir, "granular": granular,
            "sea": sea, "gunshot": gunshot, "impact": impact, "shatter": shatter, "swing": swing,
-           "rolling": rolling, "scrape": scrape, "squeal": squeal}
+           "rolling": rolling, "scrape": scrape, "squeal": squeal,
+           "riser": riser, "downlifter": downlifter, "subdrop": subdrop}
 
 
 # harvestwright: earshot https://github.com/Leonxlnx/earshot tier A 2026-12-03
 # Plain words to a recipe: a small table written fresh from our own recipes (idea only, no vocabulary copied).
 # Each rule: recipe, trigger words, fixed params, and {param: {word: value}} picked from the words.
 ASK_RULES = [
+    ("riser", {"riser", "risers", "rise", "rising", "buildup", "uplifter", "swell", "tension"}, {},
+     {"shepard": {"endless": 1.0, "shepard": 1.0, "infinite": 1.0}}),
+    ("downlifter", {"downlifter", "downsweep", "fall", "falling", "dropoff"}, {}, {}),
+    ("subdrop", {"subdrop", "808", "subboom"}, {}, {}),
     ("rain", {"rain", "raining", "rainy", "drizzle", "downpour", "raindrops", "shower"}, {},
      {"surface": {"roof": "hard", "tin": "hard", "window": "hard", "pavement": "hard", "car": "hard", "street": "hard",
                   "puddle": "water", "pond": "water", "lake": "water", "river": "water", "sea": "water"}}),
@@ -1145,7 +1250,11 @@ ASK_CANNOT = {"splinter", "tear", "tearing", "rip", "ripping"}
 
 def ask(words):
     """Map plain words to (recipe, params). Returns a dict with ok false when nothing fits or a verb is out of reach."""
-    toks = re.findall(r"[a-z0-9]+", words.lower())
+    low = re.sub(r"\bbuild[\s-]*ups?\b", "buildup", words.lower())  # two-word moves become one token
+    low = re.sub(r"\bsub[\s-]*(bass[\s-]*)?drops?\b", "subdrop", low)
+    low = re.sub(r"\bdrop[\s-]*off\b", "dropoff", low)
+    low = re.sub(r"\bdown[\s-]*(lifter|sweep)s?\b", r"down\1", low)
+    toks = re.findall(r"[a-z0-9]+", low)
     toks = [t[:-1] if t.endswith("s") and t[:-1] in MATERIALS else t for t in toks]
     tset = set(toks)
     best = None
