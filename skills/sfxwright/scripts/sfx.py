@@ -57,8 +57,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sfx_audio as A  # noqa: E402
 import sfx_synth as S  # noqa: E402
 import sfx_patch as PT  # noqa: E402
+import sfx_daw as DAW  # noqa: E402
+import sfx_fit as FIT  # noqa: E402
 
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")
@@ -576,6 +578,53 @@ def cmd_patch(a):
     seed = a.seed if a.seed is not None else p.get("seed", 1)
     write_side(a.out, {"type": "procedural", "recipe": "patch", "params": {"patch": p.get("name", Path(a.patch).stem), "file": Path(a.patch).name}, "seed": seed, "licence": "procedural", "tool": "sfxwright %s" % VERSION, "date": today(), "ai_generated": False})
     return {"ok": True, "file": a.out, "seconds": round(len(chans[0]) / sr, 3), "channels": len(chans), "flags": PT.check(p)}
+
+
+def cmd_fit(a):
+    """Sample to patch: a small generative formula that sketches a recorded sound."""
+    guard_edit([a.file], a.override_licence)
+    p = FIT.fit(A.read_audio(a.file), name=a.name or Path(a.file).stem, refine=not a.quick, second_layer=not a.quick)
+    out = Path(a.out or Path(a.file).with_suffix(".patch.json"))
+    FIT.save(p, out)
+    res = {"ok": True, "patch": str(out), "layers": [l["source"]["type"] for l in p["layers"]], "fit": {k: p["x-fit"][k] for k in ("band_db", "env_r", "score")}}
+    if a.render:
+        chans, sr = PT.render(p)
+        A.write_wav(a.render, A.Audio(sr, chans))
+        res["render"] = a.render
+    res["note"] = "a sketch, not a copy: listen beside the sample"
+    return res
+
+
+def cmd_daw(a):
+    if a.action == "detect":
+        return {"ok": True, "apps": DAW.detect(), "note": "set SFX_AUDACITY, SFX_LMMS or SFX_ARDOUR to point at an install that was not found"}
+    if not a.files:
+        raise Fail("daw %s needs takes (WAV files)" % a.action)
+    if a.action == "bext":
+        for f in a.files:
+            side = read_side(f) or {}
+            desc = a.description or "; ".join("%s=%s" % (k, side[k]) for k in ("type", "recipe", "seed", "licence", "library", "author") if side.get(k) not in (None, ""))
+            DAW.write_bext(f, desc or Path(f).stem, originator="sfxwright %s" % VERSION, date=today())
+        return {"ok": True, "files": a.files}
+    placed = DAW.lay_out(a.files, gap_s=a.gap)
+    out = Path(a.out or "session")
+    out.mkdir(parents=True, exist_ok=True)
+    made = []
+    if a.to in ("audacity", "all"):
+        made.append(DAW.audacity_lof(placed, out / "takes.lof"))
+        made.append(DAW.audacity_labels(placed, out / "labels.txt"))
+    if a.to in ("lmms", "all"):
+        made.append(DAW.lmms_project(placed, out / "takes.mmp"))
+    res = {"ok": True, "files": [str(m) for m in made], "placed": [{"file": f, "start_s": round(s, 3), "seconds": round(d, 3)} for f, s, d in placed]}
+    if a.action == "open":
+        app = "audacity" if a.to == "all" else a.to
+        target = {"audacity": [str(out / "takes.lof")], "lmms": [str(out / "takes.mmp")], "ardour": []}[app]
+        try:
+            res["launched"] = DAW.open_in(app, target)
+        except FileNotFoundError as e:
+            raise Fail(str(e))
+        res["next"] = {"audacity": "File > Import > Labels, pick labels.txt", "lmms": "press play", "ardour": "Session > Import, select the takes"}[app]
+    return res
 
 
 def cmd_library(a):
@@ -1927,6 +1976,20 @@ def build_parser():
     c.add_argument("--seed", type=int)
     c.add_argument("--amount", type=float, default=0.3, help="randomize: 0..1 of the way to a random point in each range")
     c.add_argument("--sr", type=int)
+    c = add("fit", cmd_fit, help="fit a synth patch to a recorded sample, so it can be varied and regenerated")
+    c.add_argument("file")
+    c.add_argument("--out")
+    c.add_argument("--name")
+    c.add_argument("--render", help="also render the fitted patch to this WAV")
+    c.add_argument("--quick", action="store_true", help="one layer, no refinement")
+    ov(c)
+    c = add("daw", cmd_daw, help="find Audacity, LMMS or Ardour; export takes as their project files; embed bext provenance")
+    c.add_argument("action", choices=("detect", "export", "open", "bext"))
+    c.add_argument("files", nargs="*")
+    c.add_argument("--to", choices=("audacity", "lmms", "ardour", "all"), default="all")
+    c.add_argument("--out")
+    c.add_argument("--gap", type=float, default=0.5)
+    c.add_argument("--description")
     c = add("gen", cmd_gen)
     c.add_argument("prompt")
     c.add_argument("--seconds", type=float, default=3.0)
