@@ -1,4 +1,5 @@
 # harvestwright: earshot-blind-kit https://github.com/Leonxlnx/earshot tier - 2026-12-13
+# source page: https://github.com/Leonxlnx/earshot/blob/main/docs/FIT.md
 """review --blind and review --score: balanced order, reproducible key, clean report, binomial p."""
 import contextlib
 import io

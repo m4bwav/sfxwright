@@ -1,4 +1,5 @@
 # harvestwright: earshot-render-floor https://github.com/Leonxlnx/earshot tier - 2026-12-13
+# source page: https://github.com/Leonxlnx/earshot/blob/main/docs/FIT.md
 """compare --model-floor and fit --floor: judge the gap above two seeds' own distance, not the raw number."""
 import contextlib
 import io
