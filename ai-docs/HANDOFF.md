@@ -1,6 +1,6 @@
 # sfxwright handoff
 
-State 2026-12-12 (rolling and scrape reworked after listen). Earlier: 2026-11-07, end of session 9. Public repo, v0.1.10, wiki at 0.1.8 (0.1.9 and 0.1.10 change references only).
+State 2026-12-12 late (rolling second rework, 0.12.2). Earlier: 2026-11-07, end of session 9. Public repo, v0.1.10, wiki at 0.1.8 (0.1.9 and 0.1.10 change references only).
 Wiki at 0.1.28 since 2026-11-18 (synth ir, edit --op compress, new recipes, sequence --walkers, check --mono; 160 transcript commands replay clean). wiki-verify.py now takes SFX_REPO to point at a worktree.
 
 ## Waiting on Mark
@@ -8,9 +8,9 @@ Wiki at 0.1.28 since 2026-11-18 (synth ir, edit --op compress, new recipes, sequ
 
 ## Owed, in order
 0. `fit` and `daw` (0.12.0, 2026-12-12): fitted patches unheard; Audacity 4 .lof import unconfirmed (first-run wizard open); fitter lacks filter sweeps, LFOs, FM. See log 2026-12-12-fit-and-daw.md.
-0. Listen page waiting on Mark: http://127.0.0.1:47631/s/81df173a19b8/ (set D:/m4bwa/Claude/Projects/Ai/sfxwright-lab/contact/ask/sfx-contact-2; if down, `ask.py serve <set> --detach`). Reworked rolling (0.12.1) and fast scrape. Pass: rolling README player back (re-render seed 7, upload), wiki gallery row kept. Fail: rolling needs a different approach (try a separate ball mode plus rotation AM). sfx-contact-1 is answered and acted on (log 2026-12-12-210000-listen-rework.md).
+0. Listen page waiting on Mark: http://127.0.0.1:47631/s/3440ed820eac/ (set D:/m4bwa/Claude/Projects/Ai/sfxwright-lab/contact/ask/sfx-contact-3, clips in contact/clips3; if down, `ask.py serve <set> --detach`). Rolling second rework (0.12.2, PR #75, released): takes 1 (slow marble) and 4 (fast big ball) reworked, 2 and 3 unchanged. Pass: rolling README player back (seed 7), replace the wiki gallery rolling audio. Fail: try a separate ball mode plus rotation AM. Fast scrape passed on sfx-contact-2 (acted on; log 2026-12-12-220000-rolling-rework-2.md).
 0. Squeal rework: on sfx-contact-1 only chalk passed; hinge, brake and glass failed. Rework those three (brake also flags CLICK), then a listen page. Remove their README and wiki players until they pass if any exist.
-0. Wiki Sound Gallery still has a rolling row from 2026-12-11 that predates the rework; replace its audio once rolling passes, or drop the row if it fails again.
+0. Wiki Sound Gallery still has a rolling row from 2026-12-11 that predates both reworks; fast scrape now passes, so its gallery audio can be refreshed to 0.12.1; replace its audio once rolling passes, or drop the row if it fails again.
 0. Sound gallery (2026-12-11): rolling, scrape, squeal, gunshot and five patch starters now have README or wiki players, chosen on check numbers only; Mark has not listened to them. `impact` and `ui_error` were left out for check flags. See log 2026-12-11-sound-gallery.md.
 0. `sfx.py patch` (0.11.0): JSON synth patch format, six starters, unheard; a listen page for the starters is owed. See references/patch.md.
 0. `squeal` (0.10.0, PR #69, released) is built, unheard; `check` flags CLICK on the brake take. Installed plugin is at 0.10.0.
