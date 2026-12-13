@@ -974,10 +974,13 @@ def rolling(sr, rng, material="wood", speed=0.5, radius=2.0, seconds=2.5, bumps=
     rot = speed / (2 * math.pi * radius / 100.0)
     ecc = [1 + 0.35 * math.sin(2 * math.pi * rot * i / sr) for i in range(n)]
     exc = [f * e for f, e in zip(force, ecc)]
-    ring = _body(exc, material, sr, rng, damp=0.6)
-    rumble = _lp(exc, 120 + 200 * speed, sr)
-    gain = 0.4 + 0.6 * min(1.0, speed)
-    out = _mix(n, (1.0, 0, ring), (3.0, 0, rumble))
+    # Hertz contact: a bigger ball stays in contact longer, so the force pulse is smoother and the sound darker
+    contact = min(6000.0, 2400.0 / radius * (0.3 + 0.7 * speed ** 0.7))
+    exc = _lp(_lp(exc, contact, sr), contact, sr)
+    ring = _body(exc, material, sr, rng, size=1.0 + 0.15 * radius, damp=0.6)  # the floor rings lower under a heavy ball
+    rumble = _lp(_lp(exc, (60 + 120 * speed) / math.sqrt(radius / 2.0), sr), 400, sr)
+    gain = (0.4 + 0.6 * min(1.0, speed)) * (0.7 + 0.3 * min(1.0, radius / 4.0))
+    out = _mix(n, (1.0, 0, ring), (0.3 * speed, 0, _hp(exc, 1500, sr)), ((4.0 + 0.6 * radius) / (1.0 + 0.6 * speed), 0, rumble))
     fade = int(0.08 * sr)
     out = [v * gain * min(1.0, i / fade, (n - i) / fade) for i, v in enumerate(out)]
     return _finish(_hp(out, 40, sr), sr, peak=0.3 + 0.4 * min(1.0, speed), fade_ms=20)
@@ -1002,8 +1005,9 @@ def scrape(sr, rng, material="metal", speed=0.5, roughness=0.5, pressure=0.5, se
     h = _read_surface(table, pos)
     exc = [0.0] + [(h[i] - h[i - 1]) * sr / 10000.0 for i in range(1, n)]  # dh/dt = slope times speed
     ring = _body(exc, material, sr, rng, damp=0.3 + 0.5 * (1 - pressure))
-    direct = _hp(exc, 500, sr)
-    out = _mix(n, (0.4 + 0.6 * pressure, 0, ring), (0.6, 0, direct))
+    # the contact patch smooths the finest grain, so brightness rises with speed but saturates instead of turning to hiss
+    direct = _lp(_hp(exc, 500, sr), min(3500.0, 1800.0 * math.sqrt(speed / 0.2)) * (0.6 + 0.8 * roughness), sr)
+    out = _mix(n, (0.5 + 0.7 * pressure, 0, ring), (0.45, 0, direct))
     return _finish(out, sr, peak=0.3 + 0.4 * pressure, fade_ms=15)
 
 
