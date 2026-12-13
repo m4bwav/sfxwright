@@ -80,3 +80,27 @@ class MotionRecipes(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EdgeCases(unittest.TestCase):
+    def test_seconds_must_be_positive(self):
+        import contextlib
+        import io
+        import json
+        import tempfile
+        import sfx
+        with tempfile.TemporaryDirectory() as d:
+            for recipe in ("riser", "downlifter", "subdrop"):
+                for sec in ("0", "-1"):
+                    out = Path(d) / ("%s.wav" % recipe)
+                    buf = io.StringIO()
+                    with contextlib.redirect_stdout(buf):
+                        code = sfx.main(["synth", recipe, "--param", "seconds=" + sec, "--out", str(out)])
+                    self.assertEqual(code, 2, buf.getvalue())
+                    self.assertIn("seconds must be above 0", json.loads(buf.getvalue())["error"])
+                    self.assertFalse(out.exists())
+
+    def test_ask_subdrop_word_orders(self):
+        for words in ("bass drop sub", "sub drop", "sub bass drop", "drop the sub", "808 drop sub"):
+            self.assertEqual(S.ask(words)["recipe"], "subdrop", words)
+        self.assertNotEqual(S.ask("drop the subject")["recipe"] if S.ask("drop the subject")["ok"] else None, "subdrop")

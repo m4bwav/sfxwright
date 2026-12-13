@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.13.1, 2026-12-13
+
+Edge fixes from an independent verifier during the earshot harvest (reason: independent verifier, harvest earshot deep).
+
+- `synth riser|downlifter|subdrop --param seconds=0` or below wrote a 1-frame WAV. It now exits 2 with "seconds must be above 0" and writes nothing.
+- `synth --ask "bass drop sub"` exited 2. "bass drop sub", "808 drop sub" and "drop the sub" now route to subdrop; "drop the subject" does not.
+- `review --score` on a folder with no key.json, and `onsets --truth` on a missing file, gave a traceback. Both now give a clean error.
+- `review --score --answers` dropped letters other than A and B in silence. It now refuses and names the bad letter; spaces and commas are still allowed.
+- `review --blind`: the peakier clip of a pair always sat at exactly -1.5 dBTP, a tell for anyone who opens the files. The shared ceiling now moves per trial between -1.5 and -4.5 dBTP, and a short peak limiter lines up the two peaks on transient sounds, with the loudness match redone after it. Dense sounds (noise, beds) keep their crest, because a limiter only turns them down; their gap over 1 dB is reported as PEAK_GAP in clean.json and `peak_gap` in the result, and does not mark the kit unclean.
+
+Tests: test_motion_recipes, test_review_blind, test_onsets_truth.
+
 ## 0.13.0, 2026-12-13
 
 Four additions and a reference from a second earshot harvest (Leon Lin, MIT; read as data only, every line written fresh from our notes, no code or preset numbers copied).

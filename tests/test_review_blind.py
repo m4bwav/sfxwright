@@ -56,7 +56,42 @@ class ReviewBlind(unittest.TestCase):
         out, r = self.kit("k3", 2)
         clean = json.loads((out / "clean.json").read_text())
         self.assertTrue(clean["clean"], clean)
+        for t in clean["trials"][1:]:  # transient pairs: the limiter lines the peaks up
+            self.assertLessEqual(abs(t["true_peak_a_db"] - t["true_peak_b_db"]), 0.5, clean)
+        # trial pairs of a 50 ms click cannot match peaks too without wrecking it: flagged, not hidden
+        self.assertTrue(all(t["flags"] in ([], ["PEAK_GAP"]) for t in clean["trials"]), clean)
         self.assertNotIn("real", json.dumps(clean))
+
+    def test_no_peak_tell(self):
+        # the ceiling moves per trial, so no clip sits on a fixed -1.5 dB; a dense sound's crest gap is reported
+        import math
+        import random
+        d, sr = Path(self.tmp.name), 22050
+        rng = random.Random(4)
+        sine = [0.5 * math.sin(2 * math.pi * 220 * k / sr) for k in range(sr // 2)]
+        noise = [rng.gauss(0, 0.1) for _ in range(sr // 2)]
+        for name, x in (("sine.wav", sine), ("noise.wav", noise)):
+            A.write_wav(d / name, A.Audio(sr, [x]))
+        out = d / "k6"
+        code, r = run("review", "--blind", "--pairs", "%s,%s" % (d / "sine.wav", d / "noise.wav"), "--out", out)
+        t = json.loads((out / "clean.json").read_text())["trials"][0]
+        self.assertLessEqual(t["diff_lu"], 0.5, t)
+        self.assertIn("PEAK_GAP", t["flags"])
+        self.assertTrue(r["clean"] and r["peak_gap"] == [1], r)
+        out2 = d / "k6b"
+        run("review", "--blind", "--pairs", *self.pairs, "--out", out2, "--seed", 8)
+        tops = {max(x["true_peak_a_db"], x["true_peak_b_db"]) for x in json.loads((out2 / "clean.json").read_text())["trials"]}
+        self.assertGreater(len(tops), 1, tops)
+        self.assertTrue(all(-4.6 <= v <= -1.4 for v in tops), tops)
+
+    def test_score_errors(self):
+        out, _ = self.kit("k7", 3)
+        code, r = run("review", "--score", out, "--answers", "ABXA")
+        self.assertEqual(code, 1)
+        self.assertIn("'X'", r["error"])
+        code, r = run("review", "--score", Path(self.tmp.name) / "nokit", "--answers", "AB")
+        self.assertEqual(code, 1)
+        self.assertIn("key.json", r["error"])
 
     def test_clean_flags_level_gap(self):
         d = Path(self.tmp.name)

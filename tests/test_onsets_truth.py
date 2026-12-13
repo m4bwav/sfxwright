@@ -44,6 +44,13 @@ class OnsetsTruth(unittest.TestCase):
     def band(self, b):
         return sum(r["recall_by_snr"][b] for r in self.res) / len(self.res)
 
+    def test_missing_truth_is_clean_error(self):
+        d = Path(self.tmp.name)
+        mix = next(d.rglob("mix.wav"))
+        code, r = run("onsets", mix, "--truth", d / "missing.json")
+        self.assertEqual(code, 1)
+        self.assertIn("missing.json", r["error"])
+
     def test_truth_file(self):
         t = json.loads((Path(self.tmp.name) / "m1" / "truth.json").read_text())
         self.assertEqual(len(t["hits"]), 40)
