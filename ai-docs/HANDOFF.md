@@ -7,6 +7,7 @@ Wiki at 0.1.28 since 2026-11-18 (synth ir, edit --op compress, new recipes, sequ
 - Optional: books still missing, `books/sfx-wanted-books.md`.
 
 ## Owed, in order
+0. `fit` and `daw` (0.12.0, 2026-12-12): fitted patches unheard; Audacity 4 .lof import unconfirmed (first-run wizard open); fitter lacks filter sweeps, LFOs, FM. See log 2026-12-12-fit-and-daw.md.
 0. Listen page waiting on Mark: http://127.0.0.1:47631/s/42372c32197f/ (set D:/m4bwa/Claude/Projects/Ai/sfxwright-lab/contact/ask/sfx-contact-1; if down, `ask.py serve <set> --detach`). Rolling (4 takes), ball size, scrape (2), squeal (4 kinds), notes. Read with `ask.py read`; passes get README players and wiki rows, fails get rework.
 0. Sound gallery (2026-12-11): rolling, scrape, squeal, gunshot and five patch starters now have README or wiki players, chosen on check numbers only; Mark has not listened to them. `impact` and `ui_error` were left out for check flags. See log 2026-12-11-sound-gallery.md.
 0. `sfx.py patch` (0.11.0): JSON synth patch format, six starters, unheard; a listen page for the starters is owed. See references/patch.md.
