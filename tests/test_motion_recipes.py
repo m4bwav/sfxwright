@@ -1,4 +1,5 @@
 # harvestwright: earshot-motion-recipes https://github.com/Leonxlnx/earshot tier - 2026-12-13
+# source page: https://github.com/Leonxlnx/earshot/blob/main/docs/motion-sfx-techniques.md
 """riser, downlifter and subdrop recipes: curves go the right way, nothing clips, --ask finds them."""
 import contextlib
 import io

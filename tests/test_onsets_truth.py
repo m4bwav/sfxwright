@@ -1,4 +1,5 @@
 # harvestwright: earshot-placement-mixes https://github.com/Leonxlnx/earshot tier - 2026-12-13
+# source page: https://github.com/Leonxlnx/earshot/blob/main/eval/timeline/RESULTS.md
 """mixtest and onsets --truth: known placements over a bed, recall per SNR band, timing error."""
 import contextlib
 import io
