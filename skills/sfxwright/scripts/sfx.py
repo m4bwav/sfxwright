@@ -61,7 +61,7 @@ import sfx_patch as PT  # noqa: E402
 import sfx_daw as DAW  # noqa: E402
 import sfx_fit as FIT  # noqa: E402
 
-VERSION = "0.13.0"
+VERSION = "0.13.1"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")
@@ -526,6 +526,9 @@ def cmd_synth(a):
             params[k] = int(params[k])
         if v in ("True", "False"):
             params[k] = v == "True"
+    sec = params.get("seconds")
+    if a.recipe in ("riser", "downlifter", "subdrop") and isinstance(sec, float) and not sec > 0:
+        return {"ok": False, "error": "%s: seconds must be above 0, got %g" % (a.recipe, sec), "exit": 2}
     outp = Path(a.out)
     files = []
     for i in range(a.takes):
@@ -970,6 +973,8 @@ def cmd_onsets(a):
     found = A.onsets(au.mono(), au.sr, a.merge_ms, a.rise_db)
     if not a.truth:
         return {"ok": True, "onsets": found}
+    if not Path(a.truth).is_file():
+        raise Fail("onsets --truth: no such file %s" % a.truth)
     truth = json.loads(Path(a.truth).read_text(encoding="utf-8"))
     truth = truth["hits"] if isinstance(truth, dict) else truth
     return dict({"ok": True, "file": a.file, "tol_ms": a.tol_ms, "merge_ms": a.merge_ms, "rise_db": a.rise_db}, **score_onsets(found, truth, a.tol_ms / 1000))
@@ -1907,6 +1912,44 @@ def _true_peak_db(x):
     return A.db(max(top, 1e-12))
 
 
+def _limit(x, sr, ceil, hold_ms=3.0):
+    """Peak limiter: per-sample gain held at its minimum over +-hold, then averaged over +-hold/2, so it stays under ceil."""
+    from collections import deque
+    need = [min(1.0, ceil / abs(v)) if v else 1.0 for v in x]
+    n, w = len(x), max(2, int(hold_ms * sr / 1000))
+    held, q = [1.0] * n, deque()
+    for k in range(n + w):
+        if k < n:
+            while q and need[q[-1]] >= need[k]:
+                q.pop()
+            q.append(k)
+        c = k - w
+        while q and q[0] < c - w:
+            q.popleft()
+        if c >= 0:
+            held[c] = need[q[0]]
+    h = w // 2
+    pre = [0.0]
+    for v in held:
+        pre.append(pre[-1] + v)
+    out = []
+    for k in range(n):
+        lo, hi = max(0, k - h), min(n, k + h + 1)
+        out.append(x[k] * (pre[hi] - pre[lo]) / (hi - lo))
+    return out
+
+
+def _match_peaks(xs, sr):
+    """Limit the peakier clip to the other's true peak, so A and B share one peak level after the cap."""
+    for _ in range(4):
+        pk = [_true_peak_db(x) for x in xs]
+        lo = min(pk)
+        if max(pk) - lo <= 0.1:
+            break
+        xs = [_limit(x, sr, A.undb(lo - 0.05)) if p - lo > 0.1 else x for x, p in zip(xs, pk)]
+    return xs
+
+
 def review_blind(a):
     if not a.pairs or not a.out:
         raise Fail("review --blind needs --pairs REAL,MADE ... and --out DIR")
@@ -1928,10 +1971,16 @@ def review_blind(a):
         sr = clips[0][1]
         xs = [c if s == sr else resample_linear(c, s / sr) for c, s in clips]
         if not a.no_match:
-            loud = [A.win_db(x, sr, win_s=0.4) for x in xs]
-            xs = [[v * A.undb(-L) for v in x] for x, L in zip(xs, loud)]
+            for i in range(13):  # loudness, then peaks; limiting moves loudness, so go round, ending on loudness
+                loud = [A.win_db(x, sr, win_s=0.4) for x in xs]
+                xs = [[v * A.undb(-L) for v in x] for x, L in zip(xs, loud)]
+                pk = [_true_peak_db(x) for x in xs]
+                if max(pk) - min(pk) <= 0.2 or i == 12:
+                    break
+                xs = _match_peaks(xs, sr)  # else only the peakier clip sits on the cap: a tell
         cap = max(_true_peak_db(x) for x in xs)
-        g = A.undb(-1.5 - cap)  # one gain for both, so the match holds and nothing passes -1 dBTP
+        ceil = -1.5 - random.Random("ceil:%s:%d" % (a.seed, t)).uniform(0, 3)  # no fixed -1.5 dB to spot in a file
+        g = A.undb(ceil - cap)  # one gain for both, so the match holds and nothing passes -1 dBTP
         xs = [[v * g for v in x] for x in xs]
         order = xs if real_first else xs[::-1]
         for letter, x in zip("AB", order):
@@ -1943,14 +1992,17 @@ def review_blind(a):
             flags.append("LOUDNESS")
         if max(pa, pb) > -1.0:
             flags.append("PEAK")
+        if abs(pa - pb) > 1.0:
+            flags.append("PEAK_GAP")  # dense sounds keep their crest: a limiter only turns them down
         clean.append({"trial": t, "loud_a_db": round(la, 2), "loud_b_db": round(lb, 2), "diff_lu": round(abs(la - lb), 2),
                       "true_peak_a_db": round(pa, 2), "true_peak_b_db": round(pb, 2),
                       "seconds_a": round(len(order[0]) / sr, 3), "seconds_b": round(len(order[1]) / sr, 3), "flags": flags})
         key.append({"trial": t, "real": "A" if real_first else "B", "real_file": real, "made_file": made})
     (d / "key.json").write_bytes(json.dumps({"seed": a.seed, "question": "which one is the real recording?", "trials": key}, indent=1).encode())
-    ok = not any(c["flags"] for c in clean)
+    ok = not any(set(c["flags"]) - {"PEAK_GAP"} for c in clean)  # a crest gap is the sound itself; reported, not failed
     (d / "clean.json").write_bytes(json.dumps({"clean": ok, "trials": clean}, indent=1).encode())
-    return {"ok": True, "out": str(d), "trials": n, "clean": ok, "flagged": [c["trial"] for c in clean if c["flags"]],
+    return {"ok": True, "out": str(d), "trials": n, "clean": ok, "flagged": [c["trial"] for c in clean if set(c["flags"]) - {"PEAK_GAP"}],
+            "peak_gap": [c["trial"] for c in clean if "PEAK_GAP" in c["flags"]],
             "note": "play tNN_A then tNN_B; answer which is real; do not open key.json until scored"}
 
 
@@ -1960,8 +2012,14 @@ def binom_tail(hits, n):
 
 
 def review_score(folder, answers):
-    key = json.loads((Path(folder) / "key.json").read_text(encoding="utf-8"))["trials"]
-    ans = re.sub(r"[^AB]", "", (answers or "").upper())
+    kf = Path(folder) / "key.json"
+    if not kf.is_file():
+        raise Fail("review --score: no key.json in %s" % folder)
+    key = json.loads(kf.read_text(encoding="utf-8"))["trials"]
+    ans = re.sub(r"[\s,;]", "", (answers or "").upper())
+    bad = sorted(set(ans) - set("AB"))
+    if bad:
+        raise Fail("review --score: answers take A or B only, got %s" % ", ".join(repr(b) for b in bad))
     if len(ans) != len(key):
         raise Fail("review --score: %d answers for %d trials" % (len(ans), len(key)))
     hits = sum(1 for k, x in zip(key, ans) if k["real"] == x)

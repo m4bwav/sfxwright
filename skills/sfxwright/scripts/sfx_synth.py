@@ -1120,6 +1120,8 @@ def _shepard(sr, n, base, rise, octaves=6):
 
 def riser(sr, rng, seconds=2.0, curve=3.0, shepard=0.0, lo=200.0, hi=8000.0, base=110.0, semitones=12.0):
     """Build-up into a hit: noise band opening lo to hi, saw gliding up, tremolo speeding 1 to 8 Hz, level -20 to 0 dB on x^(curve/2), the rest on an accelerating x^curve."""
+    if not seconds > 0:
+        raise ValueError("seconds must be above 0, got %g" % seconds)
     n = max(1, int(seconds * sr))
     acc = [(i / n) ** max(0.5, curve) for i in range(n)]
     cs = [lo * (hi / lo) ** a for a in acc]
@@ -1145,6 +1147,8 @@ def riser(sr, rng, seconds=2.0, curve=3.0, shepard=0.0, lo=200.0, hi=8000.0, bas
 
 def downlifter(sr, rng, seconds=1.5, curve=3.0, lo=200.0, hi=8000.0, base=220.0, semitones=12.0, decay=4.0):
     """Fall after a hit: the riser mirrored on (1-x)^curve, so most change comes first; filter closes, pitch falls, level decays."""
+    if not seconds > 0:
+        raise ValueError("seconds must be above 0, got %g" % seconds)
     n = max(1, int(seconds * sr))
     g = [(1 - i / n) ** max(0.5, curve) for i in range(n)]
     cs = [lo * (hi / lo) ** v for v in g]
@@ -1164,6 +1168,8 @@ def downlifter(sr, rng, seconds=1.5, curve=3.0, lo=200.0, hi=8000.0, base=220.0,
 
 def subdrop(sr, rng, seconds=1.2, from_hz=90.0, to_hz=30.0, harmonic=0.25, decay=2.5):
     """Sub drop: a sine gliding from_hz down to to_hz, a soft 2nd harmonic so small speakers hear it, a closing low-pass and a decay."""
+    if not seconds > 0:
+        raise ValueError("seconds must be above 0, got %g" % seconds)
     n = max(1, int(seconds * sr))
     out, ph, y = [], 0.0, 0.0
     for i in range(n):
@@ -1252,6 +1258,7 @@ def ask(words):
     """Map plain words to (recipe, params). Returns a dict with ok false when nothing fits or a verb is out of reach."""
     low = re.sub(r"\bbuild[\s-]*ups?\b", "buildup", words.lower())  # two-word moves become one token
     low = re.sub(r"\bsub[\s-]*(bass[\s-]*)?drops?\b", "subdrop", low)
+    low = re.sub(r"\b(bass|808)[\s-]*drops?[\s-]*sub\b|\bdrops?[\s-]*(the[\s-]*)?sub(bass)?\b", "subdrop", low)  # other orders
     low = re.sub(r"\bdrop[\s-]*off\b", "dropoff", low)
     low = re.sub(r"\bdown[\s-]*(lifter|sweep)s?\b", r"down\1", low)
     toks = re.findall(r"[a-z0-9]+", low)
