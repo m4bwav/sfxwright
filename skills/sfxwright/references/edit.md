@@ -142,6 +142,8 @@ Pirkle, *Designing Audio Effect Plugins in C++* (2nd ed., 2019), an engineering 
 Holman, *Sound for Film and Television* (3rd ed., p. 76, 162), film practice:
 
 - **Phone or radio voice:** band-pass alone sounds too clean for a modern phone; add nonlinear distortion (drive, a small bad speaker impulse). The speaker on screen is heard clean, the far end futzed, and the roles swap at each cut.
+- **Police or two-way radio, as `edit` steps** (SFX Engine blog, *How to Create an Authentic Police Radio Sound*, 2026; the post's starting points, run here on a made-up voice and a noise bed): `--op highpass --hz 400 --stages 2`, `--op lowpass --hz 3500 --stages 2`, `--op bell --hz 2000 --q 0.7 --value 4` (a wide lift in the 1.5 to 2.5 kHz bite), `--op softclip --value 6` (grit, not fuzz), `--op compress --value -18 --ratio 4` (4:1 or harder, so every word lands at one level), then `--op peak --value -3`. Energy outside 300 Hz to 4 kHz fell from 78 % to 3 % on the voice and 68 % to 1 % on the bed; the compressor narrowed the spread of 50 ms levels by 3.5 to 4 dB beyond the band-pass alone.
+- **Radio transmission timing:** keep the push-to-talk click, the static and the squelch tail as separate files and layer them: click 50 to 100 ms before the first word, static entering with the voice, the squelch tail straight after the last word. Swap among a few clicks and tails per line so repeats do not show.
 - **Worldize:** replay a clean sound through a speaker in a real room and record it, moving speaker or mic for a changing colour; keep the clean take beside it so the mix can crossfade.
 - **Closer shot:** add a brighter layer in sync, since nearer sounds are louder and brighter.
 
