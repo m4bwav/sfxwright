@@ -100,6 +100,32 @@ class Planted(Base):
         self.assertEqual(code, 0)
         self.assertLess(A.seam_ratio(A.read_audio(out)), before)
 
+    def test_loop_law_follows_correlation(self):
+        # harvestwright: pse-learn-editing https://blog.prosoundeffects.com/top-8-resources-to-learn-sound-editing blog - 2026-12-15
+        sr, xf = 8000, 0.25
+        hum = [0.3 * math.sin(2 * math.pi * 100 * i / sr) for i in range(sr)]  # whole cycles: in phase at the seam
+        rnd = __import__("random").Random(3)
+        cases = {"hum": hum, "noise": [0.2 * rnd.gauss(0, 1) for _ in range(sr)]}
+
+        def peak_db(path):
+            x = A.read_audio(path).channels[0]
+            w = int(0.05 * sr)
+            rms = [math.sqrt(sum(v * v for v in x[i:i + w]) / w) for i in range(0, len(x) - w + 1, w)]
+            return 20 * math.log10(max(rms[:int(xf * sr) // w]) / sorted(rms)[len(rms) // 2])
+
+        got = {}
+        for name, x in cases.items():
+            f = self.d / (name + ".wav")
+            A.write_wav(f, A.Audio(sr, [x]))
+            for law in ("auto", "power"):
+                code, r = run("loop", f, self.d / ("%s_%s.wav" % (name, law)), "--crossfade", xf, "--law", law)
+                self.assertEqual(code, 0)
+                got[name, law] = (r, peak_db(self.d / ("%s_%s.wav" % (name, law))))
+        self.assertGreater(got["hum", "power"][1], 2.5)  # equal power swells 3 dB on a correlated seam
+        self.assertLess(abs(got["hum", "auto"][1]), 0.2)
+        self.assertGreater(got["hum", "auto"][0]["correlation"], 0.99)
+        self.assertEqual(got["noise", "auto"][0]["law_mix"], 0.0)  # uncorrelated: auto stays equal power
+
 
 class Finish(Base):
     def test_extension_follows_format(self):

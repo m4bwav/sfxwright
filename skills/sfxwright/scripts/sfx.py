@@ -1479,21 +1479,31 @@ def cmd_loop(a):
     xf = int(a.crossfade * au.sr)
     if xf * 2 >= au.n:
         raise Fail("crossfade too long for a %.2f s file" % au.seconds)
+    # harvestwright: pse-learn-editing https://blog.prosoundeffects.com/top-8-resources-to-learn-sound-editing blog - 2026-12-15
+    # Equal power suits uncorrelated beds; equal gain suits material that matches itself across the seam (a hum, two
+    # parts of one take), where equal power swells 3 dB. auto measures the head-tail correlation r (clipped to 0..1)
+    # and scales the equal-power gains by 1/sqrt(1 + r sin 2th), so r = 0 is equal power and r = 1 sums to 1.
+    num = sum(h * t for c in au.channels for h, t in zip(c[:xf], c[-xf:]))
+    den = math.sqrt(sum(h * h for c in au.channels for h in c[:xf]) * sum(t * t for c in au.channels for t in c[-xf:]))
+    r = num / den if den > 0 else 0.0
+    mix = {"power": 0.0, "gain": 1.0}.get(a.law, max(0.0, min(1.0, r)))
     out = []
     for c in au.channels:
         body = list(c[:-xf])
         tail = c[-xf:]
-        for i in range(xf):  # equal power: suits uncorrelated noise beds
+        for i in range(xf):
             th = i / xf * math.pi / 2
-            body[i] = c[i] * math.sin(th) + tail[i] * math.cos(th)
+            s, co = math.sin(th), math.cos(th)
+            k = 1.0 / math.sqrt(1.0 + mix * 2.0 * s * co)
+            body[i] = c[i] * s * k + tail[i] * co * k
         out.append(body)
     res_au = A.Audio(au.sr, out)
     A.write_wav(a.out, res_au)
-    derive(a.out, [a.input], {"op": "loop", "crossfade_s": a.crossfade, "date": today()})
+    derive(a.out, [a.input], {"op": "loop", "crossfade_s": a.crossfade, "law": a.law, "correlation": round(r, 3), "date": today()})
     seam, via = seam_for(a.out, res_au)
     spectral = A.seam_spectral(res_au)
     flags = (["SEAM"] if seam > A.LIMITS["seam"] else []) + (["SEAM_SPECTRAL"] if spectral > A.LIMITS["seam_spectral"] else [])
-    return {"ok": True, "out": a.out, "seconds": round(res_au.seconds, 3), "seam": seam, "seam_via": via, "seam_spectral": spectral, "flags": flags, "note": "use WAV or OGG: MP3 padding breaks loops"}
+    return {"ok": True, "out": a.out, "seconds": round(res_au.seconds, 3), "law": a.law, "correlation": round(r, 3), "law_mix": round(mix, 3), "seam": seam, "seam_via": via, "seam_spectral": spectral, "flags": flags, "note": "use WAV or OGG: MP3 padding breaks loops"}
 
 
 def cmd_record_sheet(a):
@@ -2562,6 +2572,7 @@ def build_parser():
     c.add_argument("input")
     c.add_argument("out")
     c.add_argument("--crossfade", type=float, default=1.0)
+    c.add_argument("--law", choices=["auto", "power", "gain"], default="auto", help="crossfade law: power for uncorrelated beds, gain for a hum or one take against itself; auto sets it from the head-tail correlation")
     ov(c)
     c = add("record-sheet", cmd_record_sheet)
     c.add_argument("list")

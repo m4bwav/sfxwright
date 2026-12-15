@@ -172,7 +172,7 @@ A natural bed (crickets, rain on leaves, birds) can be built from many copies of
 
 ## Loops
 
-`loop --crossfade 1.5` uses an equal-power crossfade, which suits uncorrelated beds. Use WAV or OGG; MP3 padding breaks loops. Make loops of differing lengths when layering, so they do not repeat together.
+`loop --crossfade 1.5` sets the law from head-tail correlation (`--law auto`, or force `power`/`gain`): equal power for uncorrelated beds, equal gain for a hum or one take against itself, where equal power swells 3 dB (Nick Ainsworth, Pro Sound Effects blog). Negative `correlation` means an out-of-phase seam: change the length. Use WAV or OGG; MP3 padding breaks loops. Make loops of differing lengths when layering, so they do not repeat together.
 
 ## Creatures
 
