@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.17.0, 2026-12-15
+
+Crossfade law for loops (reason: harvest pse-learn-editing, fixes from the independent rerun).
+
+- `loop --law auto|power|gain`: auto measures the head-tail correlation and blends from equal power (uncorrelated beds) to equal gain (a hum, one take against itself), so a correlated seam no longer swells 3 dB. `edit.md` adds the crossfade-law notes.
+- Fixes from the independent rerun before merge. The correlation was pooled across channels, so a stereo file with one correlated side and one not still bulged on one side and dipped on the other; r and the mix are now set per channel and reported as lists for multichannel files. `--crossfade 0` returned ok and wrote an empty WAV; it now exits with an error and writes nothing.
+
+Tests: test_sfx (law per channel, zero crossfade refused).
+
 ## 0.16.0, 2026-12-15
 
 Search a library by sound (reason: harvest pe-find, fix from the independent rerun).
