@@ -36,6 +36,10 @@ HAAS_ECHO: about 1.5-10 ms between channels widens one source; somewhere in 10-4
 
 OFF_KEY: a pitched effect whose note is outside the music's key reads as dissonance, worst for UI sounds and tonal room tones heard all game long (Jacobsen, A Sound Effect, 2018). Peaks are averaged over Hann frames above -20 dB of the file's peak, 50 Hz to 5 kHz; a peak within 30 cents of a whole multiple of a lower one is its harmonic, so a harmonic A3 does not flag its C# fifth harmonic; peaks within 60 cents merge, so a glide or a detuned pair reads as one. 35 cents is half way to a wrong note, less a margin. Tuned on 14 synth recipe takes; 36 noise takes (whoosh, rain, wind, fire, explosion, footstep, shaker, granular, sea, 4 seeds each) read no pitch. Held out, 16 additive tones with noise from another generator (seed 7, 100-1500 Hz): 16 of 16 agree with A minor, pitch error median 0.1 cents. Inharmonic struck metal reads its lowest strong mode as the pitch. None heard.
 
+## find, 2026-12-15
+
+No threshold; `find` only ranks. Distance: the attack and body band-shape gap in dB plus the envelope gap in dB (`--env-weight 1`). Five takes per family, share of a query's 4 nearest from its own family: 19 recipe families 0.908 (a `compare` loop 0.816); held out, 10 patch and tone families 1.0 (0.925). Not heard.
+
 ## Mono fold-down, 2026-11-13
 
 Two unrelated channels lose 3.0 dB when summed, so a loss above that means some content cancels, not just width. Measured on this machine: 87 generated SFX takes (Stable Audio, stereo) median 0.0, 90th percentile 1.3, max 3.1 dB, so 1 of 87 flags; 38 stereo music renders max 4.6 dB, 2 flag. Planted on 22 of those takes: one channel inverted 22/22 flagged; a 10 ms channel delay 15/22; a 0.5 ms delay 4/22 (a narrow comb, mostly missed). Not heard.

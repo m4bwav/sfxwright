@@ -859,3 +859,85 @@ def compare(ref, test, floor_db=50.0, max_s=30.0):
     return {"sr": sr, "seconds": round(n / float(sr), 3), "band_db": round(total / count, 2) if count else 0.0,
             "env_r": round(_pearson([max(v, efloor) for v in ea], [max(v, efloor) for v in eb]), 3),
             "lts_db": round(sum(lts) / len(lts), 2) if lts else 0.0, "level_db": round(db(rb) - db(ra), 2)}
+
+
+# harvestwright: pe-sfx-category https://www.production-expert.com/production-expert-1/category/Sound+Effects tier - 2026-12-15
+# Search by sound: library tools now find alternates by how a sound sounds, not by its name or tags. Written fresh:
+# a level-free print of the attack spectrum, the body spectrum and the envelope on a doubling time grid.
+PRINT_TIMES = [0.005 * 2 ** k for k in range(11)]  # 5 ms to 5.12 s, each window twice the last
+
+
+def sound_print(mono, sr, max_frames=24):
+    """Level-free print of one sound for `find`, or None when silent.
+
+    The sound is cut to where it sounds (from -40 dB of its peak to the last sample above -50 dB) and read at up to
+    22.05 kHz. attack: half-octave band levels of the first 46 ms; body: the band levels averaged over the rest;
+    both in dB under their own loudest band, floored at -60. env: RMS level of each window between the doubling
+    times in PRINT_TIMES, in dB under the loudest 5 ms, floored at -60, so length and decay are in the print too.
+    """
+    r = min(sr, 22050)
+    x = to_rate(mono, sr, r) if sr > r else list(mono)
+    peak = max((abs(v) for v in x), default=0.0)
+    if peak <= 0 or len(x) < 64:
+        return None
+    a = next(i for i, v in enumerate(x) if abs(v) >= peak * 0.01)
+    b = len(x) - next(i for i, v in enumerate(reversed(x)) if abs(v) >= peak * 0.00316)
+    x = x[a:b]
+    n = 1024
+    idx, nb = _band_index(n, r, 2, lo=40.0)
+    hann = [0.5 - 0.5 * math.cos(2 * math.pi * i / (n - 1)) for i in range(n)]
+
+    def power(frame):
+        ps = _power_spectrum([frame[i] * hann[i] if i < len(frame) else 0.0 for i in range(n)], n)
+        row = [0.0] * nb
+        for k, p in zip(idx, ps):
+            if k is not None:
+                row[k] += p
+        return row, ps
+
+    def shape(row):
+        dbs = [10 * math.log10(v + 1e-20) for v in row]
+        top = max(dbs)
+        return [round(max(v - top, -60.0), 1) for v in dbs]
+
+    att, ps = power(x[:n])
+    starts = list(range(n // 2, max(n // 2, len(x) - n) + 1, n // 2))
+    if len(starts) > max_frames:
+        starts = [starts[int(i * (len(starts) - 1) / (max_frames - 1))] for i in range(max_frames)]
+    body, spec = [0.0] * nb, [0.0] * len(ps)
+    used = 0
+    for s in starts:
+        if s + n // 4 >= len(x):
+            break
+        row, p2 = power(x[s:s + n])
+        body = [u + v for u, v in zip(body, row)]
+        spec = [u + v for u, v in zip(spec, p2)]
+        used += 1
+    if not used:
+        body, spec = att, ps
+    lo = int(40.0 * n / r) + 1
+    mags = [math.sqrt(v) + 1e-12 for v in spec[lo:]]
+    flat = math.exp(sum(math.log(v) for v in mags) / len(mags)) / (sum(mags) / len(mags))
+    cent = sum((lo + i) * v for i, v in enumerate(mags)) / sum(mags) * r / n
+    step = max(1, int(r * 0.005))
+    loud = max(math.sqrt(sum(v * v for v in x[i:i + step]) / step) for i in range(0, max(1, len(x) - step + 1), step)) or 1e-9
+    env, t0 = [], 0.0
+    for t in PRINT_TIMES:
+        seg = x[int(t0 * r):int(t * r)]
+        env.append(round(max(db(math.sqrt(sum(v * v for v in seg) / len(seg)) / loud), -60.0), 1) if seg else -60.0)
+        t0 = t
+    return {"attack": shape(att), "body": shape(body), "env": env, "seconds": round(len(x) / r, 3),
+            "centroid_hz": round(cent, 1), "flatness": round(flat, 4)}
+
+
+def print_distance(p, q, env_weight=0.5):
+    """How far apart two prints are: mean dB gap of the attack and body shapes (bands where either sits above
+    -50 dB), plus env_weight times the mean dB gap of the envelopes. 0 is the same print."""
+
+    def gap(u, v, floor=-50.0):
+        d = [abs(a - b) for a, b in zip(u, v) if a > floor or b > floor]
+        return sum(d) / len(d) if d else 0.0
+
+    spec = (gap(p["attack"], q["attack"]) + gap(p["body"], q["body"])) / 2
+    env = sum(abs(a - b) for a, b in zip(p["env"], q["env"])) / len(p["env"])
+    return {"distance": round(spec + env_weight * env, 2), "spectrum_db": round(spec, 2), "envelope_db": round(env, 2)}

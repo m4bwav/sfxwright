@@ -41,6 +41,7 @@ SFX synth riser --param seconds=2 --param curve=3   # also downlifter, subdrop; 
 SFX patch render patches/coin.json --out coin.wav   # JSON synth patch; also validate, check, randomize --seed N --amount 0.3, starters --out DIR
 SFX gen "heavy wooden crate dropped on concrete, dead room" --seconds 2 --takes 4 --out takes/ --name crate
 SFX library found.wav --licence cc0 --library Freesound --title "..." --url ...
+SFX find sketch.wav library/ --segments   # search a library by sound (a take, a sketch or a vocal imitation); takes inside long files too
 SFX register sounds.json crate takes/crate_01.flac
 ```
 
