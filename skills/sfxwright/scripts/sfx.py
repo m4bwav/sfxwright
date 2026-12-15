@@ -1477,33 +1477,39 @@ def cmd_loop(a):
     guard_edit([a.input], a.override_licence)
     au = A.read_audio(a.input)
     xf = int(a.crossfade * au.sr)
+    if xf < 1:  # c[:-0] is empty: a zero crossfade used to write an empty WAV
+        raise Fail("crossfade must be above 0 s; a loop needs a fade across its seam")
     if xf * 2 >= au.n:
         raise Fail("crossfade too long for a %.2f s file" % au.seconds)
     # harvestwright: pse-learn-editing https://blog.prosoundeffects.com/top-8-resources-to-learn-sound-editing blog - 2026-12-15
     # Equal power suits uncorrelated beds; equal gain suits material that matches itself across the seam (a hum, two
     # parts of one take), where equal power swells 3 dB. auto measures the head-tail correlation r (clipped to 0..1)
     # and scales the equal-power gains by 1/sqrt(1 + r sin 2th), so r = 0 is equal power and r = 1 sums to 1.
-    num = sum(h * t for c in au.channels for h, t in zip(c[:xf], c[-xf:]))
-    den = math.sqrt(sum(h * h for c in au.channels for h in c[:xf]) * sum(t * t for c in au.channels for t in c[-xf:]))
-    r = num / den if den > 0 else 0.0
-    mix = {"power": 0.0, "gain": 1.0}.get(a.law, max(0.0, min(1.0, r)))
-    out = []
+    # r and the mix are per channel: a stereo file with one correlated side and one not gets the right law on each.
+    rs, mixes, out = [], [], []
     for c in au.channels:
         body = list(c[:-xf])
         tail = c[-xf:]
+        num = sum(h * t for h, t in zip(c[:xf], tail))
+        den = math.sqrt(sum(h * h for h in c[:xf]) * sum(t * t for t in tail))
+        r = num / den if den > 0 else 0.0
+        mix = {"power": 0.0, "gain": 1.0}.get(a.law, max(0.0, min(1.0, r)))
+        rs.append(r)
+        mixes.append(mix)
         for i in range(xf):
             th = i / xf * math.pi / 2
             s, co = math.sin(th), math.cos(th)
             k = 1.0 / math.sqrt(1.0 + mix * 2.0 * s * co)
             body[i] = c[i] * s * k + tail[i] * co * k
         out.append(body)
+    r, mix = (rs[0], mixes[0]) if len(rs) == 1 else ([round(v, 3) for v in rs], [round(v, 3) for v in mixes])
     res_au = A.Audio(au.sr, out)
     A.write_wav(a.out, res_au)
-    derive(a.out, [a.input], {"op": "loop", "crossfade_s": a.crossfade, "law": a.law, "correlation": round(r, 3), "date": today()})
+    derive(a.out, [a.input], {"op": "loop", "crossfade_s": a.crossfade, "law": a.law, "correlation": r if isinstance(r, list) else round(r, 3), "date": today()})
     seam, via = seam_for(a.out, res_au)
     spectral = A.seam_spectral(res_au)
     flags = (["SEAM"] if seam > A.LIMITS["seam"] else []) + (["SEAM_SPECTRAL"] if spectral > A.LIMITS["seam_spectral"] else [])
-    return {"ok": True, "out": a.out, "seconds": round(res_au.seconds, 3), "law": a.law, "correlation": round(r, 3), "law_mix": round(mix, 3), "seam": seam, "seam_via": via, "seam_spectral": spectral, "flags": flags, "note": "use WAV or OGG: MP3 padding breaks loops"}
+    return {"ok": True, "out": a.out, "seconds": round(res_au.seconds, 3), "law": a.law, "correlation": r if isinstance(r, list) else round(r, 3), "law_mix": mix if isinstance(mix, list) else round(mix, 3), "seam": seam, "seam_via": via, "seam_spectral": spectral, "flags": flags, "note": "use WAV or OGG: MP3 padding breaks loops"}
 
 
 def cmd_record_sheet(a):

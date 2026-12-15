@@ -126,6 +126,34 @@ class Planted(Base):
         self.assertGreater(got["hum", "auto"][0]["correlation"], 0.99)
         self.assertEqual(got["noise", "auto"][0]["law_mix"], 0.0)  # uncorrelated: auto stays equal power
 
+    def test_loop_law_per_channel(self):
+        sr, xf = 8000, 0.25
+        rnd = __import__("random").Random(5)
+        hum = [0.3 * math.sin(2 * math.pi * 100 * i / sr) for i in range(sr)]
+        noise = [0.2 * rnd.gauss(0, 1) for _ in range(sr)]
+        f, out = self.d / "st.wav", self.d / "st_loop.wav"
+        A.write_wav(f, A.Audio(sr, [hum, noise]))
+        code, r = run("loop", f, out, "--crossfade", xf)
+        self.assertEqual(code, 0)
+        self.assertGreater(r["correlation"][0], 0.99)
+        self.assertLess(abs(r["correlation"][1]), 0.3)
+        self.assertGreater(r["law_mix"][0], 0.99)
+        self.assertLess(r["law_mix"][1], 0.3)
+        y = A.read_audio(out).channels
+        n, w = int(xf * sr), int(0.05 * sr)
+        for ch, x in zip("LR", y):  # level at the middle of the fade against the body after it, per channel
+            mid = math.sqrt(sum(v * v for v in x[n // 2 - w // 2:n // 2 + w // 2]) / w)
+            body = math.sqrt(sum(v * v for v in x[n:]) / len(x[n:]))
+            self.assertLess(abs(20 * math.log10(mid / body)), 1.0, ch)
+
+    def test_loop_zero_crossfade_refused(self):
+        f, out = self.d / "z.wav", self.d / "z_loop.wav"
+        A.write_wav(f, A.Audio(8000, [[0.1 * math.sin(i / 7) for i in range(8000)]]))
+        code, r = run("loop", f, out, "--crossfade", 0)
+        self.assertNotEqual(code, 0)
+        self.assertFalse(r["ok"])
+        self.assertFalse(out.exists())
+
 
 class Finish(Base):
     def test_extension_follows_format(self):
