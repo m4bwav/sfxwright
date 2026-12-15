@@ -1624,7 +1624,6 @@ ASK_RULES = [
                "cymbals": "cymbal", "tom": "tom", "toms": "tom", "cowbell": "cowbell", "clave": "clave", "claves": "clave",
                "bell": "bell", "bells": "bell", "churchbell": "bell", "handbell": "bell"},
       "hz": {"churchbell": 220.0, "handbell": 880.0, "floor": 80.0}}),
-    ("modal", {"hit", "knock", "clink", "clang", "strike", "tap", "chime", "ding", "bonk"}, {},
     ("cloth", {"cloth", "clothes", "clothing", "fabric", "rustle", "rustles", "rustling", "jacket", "coat", "sleeve", "garment"}, {},
      {"weight": {"silk": 0.1, "light": 0.2, "shirt": 0.3, "denim": 0.7, "jacket": 0.7, "coat": 0.8, "leather": 0.9, "heavy": 0.9},
       "speed": {"slow": 0.8, "slowly": 0.8, "fast": 5.0, "quick": 5.0, "quickly": 5.0, "frantic": 8.0}}),
@@ -1632,7 +1631,7 @@ ASK_RULES = [
      {"crunch": {"onion": 0.8, "onions": 0.8, "carrot": 0.9, "carrots": 0.9, "celery": 1.0, "lettuce": 1.0, "cabbage": 1.0,
                  "herbs": 0.3, "bread": 0.5, "meat": 0.2},
       "interval": {"fast": 0.18, "quick": 0.2, "quickly": 0.2, "slow": 0.7, "slowly": 0.7}}),
-    ("modal", {"hit", "knock", "clink", "clang", "strike", "tap", "bell", "chime", "ding", "bonk"}, {},
+    ("modal", {"hit", "knock", "clink", "clang", "strike", "tap", "chime", "ding", "bonk"}, {},
      {"material": {w: w for w in MATERIALS}}),
 ]
 # Verbs no recipe can do: say so instead of handing back a struck tone for a tear.
