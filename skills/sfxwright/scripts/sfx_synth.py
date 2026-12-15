@@ -9,6 +9,7 @@ is for a blind listen to decide: see references/routes.md.
 # harvestwright: claude-of-duty https://github.com/Leonxlnx/claude-of-duty tier A 2026-12-04
 # harvestwright: merge-conflict https://github.com/Leonxlnx/merge-conflict tier - 2026-12-04
 # harvestwright: elseviersoftwarex-softx-d-16-00016 https://github.com/ElsevierSoftwareX/SOFTX-D-16-00016 tier - 2026-12-11
+# harvestwright: farnell-designing-sound-machines https://mitp-content-server.mit.edu/books/content/sectbyfn/books_pres_0/8375/designing_sound.zip/practical22.html tier - 2026-12-15
 import math
 import inspect
 import random
@@ -593,6 +594,79 @@ def motor(sr, rng, seconds=2.5, rpm=6000.0, poles=4, spinup=0.3, spindown=0.6, b
         click = math.sin(math.pi * (ph % 1.0)) ** 16
         x.append(s * (pulse + brush * click * hiss[i]))
     return _finish(_hp(x, 40, sr), sr, fade_ms=20, attack_ms=5)
+
+
+def engine(sr, rng, seconds=3.0, rpm=900.0, rpm_to=None, cylinders=4, load=0.4, pipe=1.2):
+    """Combustion engine, four-stroke: each cylinder fires once per two turns, so firings come at rpm/120 x cylinders; uneven cylinders give the lope, a resonant exhaust pipe and the block colour it (after Farnell ch. 45)."""
+    cylinders = int(cylinders)
+    if not 0 < seconds <= 60 or not 300 <= rpm <= 9000 or (rpm_to is not None and not 300 <= rpm_to <= 9000):
+        raise ValueError("engine needs seconds in 0..60 and rpm and rpm_to in 300..9000")
+    if not 1 <= cylinders <= 12 or not 0 <= load <= 1 or not 0.2 <= pipe <= 4:
+        raise ValueError("engine needs cylinders 1..12, load 0..1 and pipe 0.2..4 m")
+    n = int(seconds * sr)
+    end = rpm if rpm_to is None else rpm_to
+    gain = [rng.uniform(0.7, 1.0) for _ in range(cylinders)]  # no two cylinders burn alike: the half-order lope
+    burn = _noise(n, rng)
+    x = [0.0] * n
+    cyc, nxt, k = 0.0, 0.0, 0
+    for i in range(n):
+        u = i / n
+        r = rpm + (end - rpm) * u * u * (3 - 2 * u)
+        cyc += r / 120.0 / sr  # one cycle is two crank turns
+        if cyc < nxt:
+            continue
+        period = sr * 120.0 / r / cylinders
+        at = i + int(rng.gauss(0, 0.012 * period))  # firing jitter
+        w = max(4, int(0.45 * period))
+        a = gain[k % cylinders] * rng.uniform(0.92, 1.0)
+        for j in range(w):
+            p = at + j
+            if 0 <= p < n:
+                s = j / w
+                env = 4 * s * (1 - s)  # parabolic pressure pulse
+                x[p] += a * env * (1 + 1.6 * load * burn[p] * (1 - s))
+        k += 1
+        nxt += 1.0 / cylinders
+    d = max(2, int(2 * pipe / 500.0 * sr))  # pipe out and back at about 500 m/s in hot gas
+    y, damp, a = [0.0] * n, 0.0, 1 - math.exp(-2 * math.pi * 2200 / sr)
+    for i in range(n):
+        back = y[i - d] if i >= d else 0.0
+        damp += a * (back - damp)
+        y[i] = x[i] + 0.62 * damp
+    out = _mix(n, (0.7, 0, y), (0.5, 0, _bp(x, 170, 2.5, sr)), (0.25, 0, _bp(x, 560, 4.0, sr)))
+    out = _lp(_lp(out, 900 + 3200 * load, sr), 900 + 3200 * load, sr)
+    return _finish(_hp(out, 22, sr), sr, fade_ms=60, attack_ms=20)
+
+
+def jet(sr, rng, seconds=4.0, throttle=0.8, throttle_to=None, spool=1.5, whine=0.5):
+    """Jet engine: shaft speed trails the throttle by a slow spool lag; inharmonic blade-pass whine rises with it, a combustion roar opens and brightens with speed squared (after Farnell ch. 47)."""
+    if not 0 < seconds <= 60 or not 0.05 <= throttle <= 1 or (throttle_to is not None and not 0.05 <= throttle_to <= 1):
+        raise ValueError("jet needs seconds in 0..60 and throttle and throttle_to in 0.05..1")
+    if not 0.05 <= spool <= 10 or not 0 <= whine <= 1:
+        raise ValueError("jet needs spool 0.05..10 s and whine 0..1")
+    n = int(seconds * sr)
+    step = int(0.25 * n) if throttle_to is not None else n
+    a = 1 - math.exp(-1.0 / (spool * sr))
+    s, speed = throttle, []
+    for i in range(n):
+        s += a * ((throttle if i < step else throttle_to) - s)
+        speed.append(s)
+    out = [0.0] * n
+    parts = ((1180, 0.55), (2470, 1.0), (2490, 0.5), (3610, 0.6), (4870, 0.4), (6230, 0.25))  # stage blade-pass at full speed
+    wob = _lp(_noise(n, rng), 2.0, sr)
+    for hz, lev in parts:
+        ph = rng.random()
+        for i in range(n):
+            v = speed[i]
+            ph += hz * v * (1 + 0.004 * wob[i]) / sr
+            out[i] += whine * lev * 0.12 * v ** 1.3 * math.sin(2 * math.pi * ph)
+    roar = _sweep_bp(_noise(n, rng), [140 + 2600 * v * v for v in speed], 0.6, sr)
+    roar = _sweep_lp(roar, [500 + 9000 * v for v in speed], sr)
+    rumble = _lp(_coloured(n, rng, "brown"), 120, sr)
+    for i in range(n):
+        v = speed[i]
+        out[i] += (0.2 + v) ** 1.5 * roar[i] * 1.4 + 0.5 * v * rumble[i]
+    return _finish(_hp(out, 25, sr), sr, fade_ms=150, attack_ms=60)
 
 
 def cricket(sr, rng, seconds=4.0, carrier=4500.0, pulses=7, period=0.7, pulse_rate=58.0):
@@ -1185,7 +1259,7 @@ def subdrop(sr, rng, seconds=1.2, from_hz=90.0, to_hz=30.0, harmonic=0.25, decay
 
 RECIPES = {"shaker": shaker, "modal": modal, "footstep": footstep, "click": click, "switch": switch, "beep": beep, "wind": wind,
            "fire": fire, "explosion": explosion, "whoosh": whoosh, "creak": creak, "retro": retro,
-           "bubbles": bubbles, "rain": rain, "motor": motor, "cricket": cricket, "pluck": pluck, "ir": ir, "granular": granular,
+           "bubbles": bubbles, "rain": rain, "motor": motor, "engine": engine, "jet": jet, "cricket": cricket, "pluck": pluck, "ir": ir, "granular": granular,
            "sea": sea, "gunshot": gunshot, "impact": impact, "shatter": shatter, "swing": swing,
            "rolling": rolling, "scrape": scrape, "squeal": squeal,
            "riser": riser, "downlifter": downlifter, "subdrop": subdrop}
@@ -1217,7 +1291,16 @@ ASK_RULES = [
       "distance": {"distant": 0.7, "far": 0.7, "faraway": 0.8}}),
     ("explosion", {"explosion", "explode", "blast", "boom", "detonation"}, {}, {}),
     ("bubbles", {"bubble", "bubbles", "bubbling", "boiling", "gurgle"}, {}, {}),
-    ("motor", {"motor", "engine", "drill", "fan", "servo"}, {}, {}),
+    ("jet", {"jet", "jets", "turbine", "turbofan", "jetliner", "airliner", "afterburner"}, {},
+     {"throttle": {"idle": 0.25, "idling": 0.25, "taxi": 0.3, "taxiing": 0.3, "takeoff": 1.0, "full": 1.0, "startup": 0.1, "spoolup": 0.1},
+      "throttle_to": {"startup": 0.9, "spoolup": 1.0, "shutdown": 0.05, "spooldown": 0.05}}),
+    ("engine", {"engine", "car", "truck", "lorry", "motorbike", "motorcycle", "scooter", "outboard", "tractor", "exhaust",
+                "rev", "revs", "revving", "v8"}, {},
+     {"cylinders": {"motorbike": 2, "motorcycle": 2, "scooter": 1, "outboard": 2, "truck": 6, "lorry": 6, "tractor": 4, "v8": 8},
+      "rpm": {"idle": 800.0, "idling": 800.0, "cruising": 2500.0, "racing": 6000.0},
+      "rpm_to": {"rev": 4500.0, "revs": 4500.0, "revving": 4500.0},
+      "load": {"straining": 0.9, "labouring": 0.9, "laboring": 0.9}}),
+    ("motor", {"motor", "drill", "fan", "servo"}, {}, {}),
     ("cricket", {"cricket", "crickets", "chirping"}, {}, {}),
     ("switch", {"switch", "toggle", "lightswitch"}, {}, {}),
     ("beep", {"beep", "beeping", "alarm", "ping", "notification"}, {}, {}),
@@ -1260,6 +1343,7 @@ def ask(words):
     low = re.sub(r"\bsub[\s-]*(bass[\s-]*)?drops?\b", "subdrop", low)
     low = re.sub(r"\b(bass|808)[\s-]*drops?[\s-]*sub\b|\bdrops?[\s-]*(the[\s-]*)?sub(bass)?\b", "subdrop", low)  # other orders
     low = re.sub(r"\bdrop[\s-]*off\b", "dropoff", low)
+    low = re.sub(r"\bspool(ing)?[\s-]*(up|down)\b", r"spool\2", low)
     low = re.sub(r"\bdown[\s-]*(lifter|sweep)s?\b", r"down\1", low)
     toks = re.findall(r"[a-z0-9]+", low)
     toks = [t[:-1] if t.endswith("s") and t[:-1] in MATERIALS else t for t in toks]
