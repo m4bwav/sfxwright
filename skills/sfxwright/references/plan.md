@@ -42,6 +42,8 @@ Work foley one kind at a time through the cut, scene by scene, not sound by soun
 - **Louder is brighter:** a force axis must change the spectrum, not only the gain; harder hits have more highs. Check with `set --force` (Boulanger ed., *The Csound Book*, ch. 6).
 - **Distance is the dry-to-reverb ratio:** farther means less direct sound against the same room, not just less gain; room size is the spacing of the early reflections (ch. 23). Width from a channel delay stays under about 10 ms, or it splits into an echo (`check` flags HAAS_ECHO, ch. 25).
 - **Reverb is a mix return, not baked in:** variations stay dry and the game or mix sends them to one shared reverb; bake the room only into a fixed-space one-shot. A reverb per event instance was the CPU spike in Lanham, *Game Audio Development with Unity 5.X*, ch. 11.
+- **Run a live model only where it is heard:** a runtime synth model costs CPU per voice, and models differ in cost where sample voices do not. Plan it for the nearest instance, or the one that must never repeat. For a crowd of one source (a horde, a squad's footsteps), render takes from the same recipe (`synth RECIPE --takes 8 --seed N`, `patch randomize --seed N`), play those from a random container, and hand only the closest instance to the live model; one model both ways keeps them matching. A bed masked by the action needs no model: layered takes with pitch, volume and filter variation will do. Judge a procedural sound on its cost as well as its sound (Fournel and Roth, Designing Sound, 2012 and 2014).
+<!-- harvestwright: designingsound-procedural https://designingsound.org/2012/06/04/procedural-audio-an-interview-with-nicolas-fournel/ tier - 2026-12-15 -->
 
 ## Scene plans
 
