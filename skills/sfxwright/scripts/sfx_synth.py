@@ -1,7 +1,7 @@
 """Procedural sound recipes for sfxwright. Standard library only, deterministic for a seed, no model and no licence question.
 
 The physical models follow published descriptions (Cook, Real Sound Synthesis; Farnell, Designing Sound; for shatter
-Warren and Verbrugge 1984; for swing Selfridge, Moffat and Reiss 2017), written fresh from notes; no patches are ported. Retro recipes are a small original take on the sfxr idea. How good each one sounds
+Warren and Verbrugge 1984; for swing Selfridge, Moffat and Reiss 2017; for drum Reid, Synth Secrets), written fresh from notes; no patches are ported. Retro recipes are a small original take on the sfxr idea. How good each one sounds
 is for a blind listen to decide: see references/routes.md.
 """
 # harvestwright: open-water https://github.com/Leonxlnx/open-water tier - 2026-12-04
@@ -10,6 +10,7 @@ is for a blind listen to decide: see references/routes.md.
 # harvestwright: merge-conflict https://github.com/Leonxlnx/merge-conflict tier - 2026-12-04
 # harvestwright: elseviersoftwarex-softx-d-16-00016 https://github.com/ElsevierSoftwareX/SOFTX-D-16-00016 tier - 2026-12-11
 # harvestwright: farnell-designing-sound-machines https://mitp-content-server.mit.edu/books/content/sectbyfn/books_pres_0/8375/designing_sound.zip/practical22.html tier - 2026-12-15
+# harvestwright: sos-synth-secrets-percussion https://www.soundonsound.com/series/synth-secrets tier - 2026-12-15
 import math
 import inspect
 import random
@@ -1257,12 +1258,169 @@ def subdrop(sr, rng, seconds=1.2, from_hz=90.0, to_hz=30.0, harmonic=0.25, decay
     return _finish(out, sr, fade_ms=20, attack_ms=4)
 
 
+# Drum kit and struck metal, written fresh from notes on Gordon Reid's Synth Secrets percussion parts
+# (Sound on Sound, 2001-2002: bass drum, snare, cymbals, bells, cowbells and claves). No patch is ported.
+DRUMS = ("kick", "tom", "snare", "hat", "openhat", "cymbal", "cowbell", "clave", "bell")
+_DRUM_HZ = {"kick": 55.0, "tom": 110.0, "snare": 180.0, "cowbell": 587.0, "clave": 2500.0, "bell": 440.0}
+
+
+def _decaying(n, sr, tau):
+    return [math.exp(-i / (tau * sr)) for i in range(n)]
+
+
+def _blep(t, dt):
+    """Polynomial correction near a square's jump, so its edges do not alias into clicks."""
+    if t < dt:
+        t /= dt
+        return t + t - t * t - 1.0
+    if t > 1.0 - dt:
+        t = (t - 1.0) / dt
+        return t * t + t + t + 1.0
+    return 0.0
+
+
+def _metal(n, sr, rng):
+    """A dense inharmonic fog: three pairs of square waves, a narrow pulse swinging each carrier's frequency hard (FM)."""
+    out = [0.0] * n
+    for fm, fc in ((1000.0, 2500.0), (1370.0, 3110.0), (1710.0, 4230.0)):
+        fm, fc = fm * rng.uniform(0.98, 1.02), fc * rng.uniform(0.98, 1.02)
+        pm, pc = rng.random(), rng.random()
+        for i in range(n):
+            pm = (pm + fm / sr) % 1.0
+            dt = min(0.5, fc * (1.0 + (0.85 if pm < 0.3 else -0.85)) / sr)
+            pc = (pc + dt) % 1.0
+            out[i] += (1.0 if pc < 0.5 else -1.0) + _blep(pc, dt) - _blep((pc + 0.5) % 1.0, dt)
+    return out
+
+
+def _square(n, sr, hz):
+    """Band-limited square: odd harmonics up to Nyquist."""
+    out = [0.0] * n
+    k = 1
+    while hz * k < sr * 0.45:
+        w = 2 * math.pi * hz * k / sr
+        for i in range(n):
+            out[i] += math.sin(w * i) / k
+        k += 2
+    return out
+
+
+def drum(sr, rng, kind="kick", hz=None, decay=1.0, velocity=0.7):
+    """Drum kit and struck metal from analogue-synth recipes: kick, tom, snare, hat, openhat, cymbal, cowbell, clave, bell.
+
+    kick and tom: a near-sine whose pitch falls with the amplitude (tension grows with the square of the
+    displacement), a short mid-frequency FM cluster and a beater click. snare: two shell tones at hz and 1.83 x hz
+    that die fast, plus noise in two bands; a harder hit is noisier. hat, openhat and cymbal: square waves in FM
+    pairs through high-pass filters; the cymbal's energy climbs the spectrum for 0.2 s before it decays. cowbell: two
+    tones 1:1.44 through a band-pass at 2.64 kHz with a sharp first decay and a slower tail. clave: a pinged
+    resonance. bell: stretched partials over an implied pitch hz, near-twin pairs that beat, a short atonal
+    strike and a hum an octave below that outlasts the rest. hz is the pitch (kick 55, tom 110, snare 180,
+    cowbell 587, clave 2500, bell 440; ignored by the metal kinds); decay scales every time; velocity 0-1.
+    """
+    if kind not in DRUMS:
+        raise ValueError("kind must be one of " + ", ".join(DRUMS))
+    hz = float(hz if hz is not None else _DRUM_HZ.get(kind, 0.0))
+    if not 0.2 <= decay <= 4 or not 0 <= velocity <= 1 or (kind in _DRUM_HZ and not 20 <= hz <= 8000):
+        raise ValueError("drum needs decay 0.2..4, velocity 0..1 and hz 20..8000")
+    v = velocity
+    if kind in ("kick", "tom"):
+        tau = (0.12 if kind == "kick" else 0.16) * decay
+        n = int((7 * tau + 0.05) * sr)
+        bend = (0.1 + 0.3 * v * v) if kind == "kick" else (0.05 + 0.2 * v * v)
+        env = _decaying(n, sr, tau)
+        body, ph = [0.0] * n, 0.0
+        for i in range(n):
+            ph += 2 * math.pi * hz * (1 + bend * env[i] * env[i]) / sr
+            body[i] = (math.sin(ph) + 0.11 * math.sin(3 * ph)) * env[i]
+        m = int(0.15 * sr)
+        mid, pm, pc = [0.0] * m, 0.0, 0.0
+        for i in range(m):  # dense partials between 250 Hz and 1 kHz, gone in tens of ms
+            pm += hz * 2.9 / sr
+            pc += hz * 7.3 * (1 + 2.5 * math.sin(2 * math.pi * pm)) / sr
+            mid[i] = math.sin(2 * math.pi * pc) * math.exp(-i / (0.025 * sr))
+        mid = _bp(_hp(mid, 250, sr), 500, 0.7, sr)
+        click = [w * math.exp(-i / (0.003 * sr)) for i, w in enumerate(_noise(int(0.03 * sr), rng))]
+        click = _lp(click, 2500 + 6000 * v, sr)
+        out = _mix(n, (1.0, 0, body), ((0.25 if kind == "kick" else 0.45) * (0.4 + v), 0, mid), (0.5 * v, 0, click))
+        return _finish(_hp(out, 15, sr), sr, fade_ms=10, attack_ms=0.3)  # no DC left to sit under the tail
+    if kind == "snare":
+        n = int(0.6 * decay * sr + 0.05 * sr)
+        out = [0.0] * n
+        for f, tau, a in ((hz, 0.09, 1.0), (hz * 330.0 / 180.0, 0.06, 0.6)):
+            for i in range(n):
+                out[i] += a * math.sin(2 * math.pi * f * i / sr) * math.exp(-i / (tau * decay * sr))
+        noise = _lp(_noise(n, rng), 9000, sr)
+        wires = _hp(_hp(noise, 2500, sr), 2500, sr)
+        hiss = 0.3 + 1.4 * v
+        for i in range(n):
+            out[i] += hiss * (1.4 * wires[i] * math.exp(-i / (0.12 * decay * sr)) + 0.6 * noise[i] * math.exp(-i / (0.04 * decay * sr)))
+        return _finish(out, sr, fade_ms=10, attack_ms=1.0)
+    if kind in ("hat", "openhat"):
+        tau = (0.025 if kind == "hat" else 0.2) * decay
+        n = int((6 * tau + 0.02) * sr)
+        x = _metal(n, sr, rng)
+        for _ in range(4):
+            x = _hp(x, 6000, sr)
+        top = max(abs(a) for a in x) or 1.0
+        x = [a / top for a in x]
+        tick = _bp(_noise(int(0.02 * sr), rng), 3500, 1.5, sr)
+        env = _decaying(n, sr, tau)
+        out = _mix(n, (1.0, 0, [a * b for a, b in zip(x, env)]), (0.3 * v, 0, [w * math.exp(-i / (0.002 * sr)) for i, w in enumerate(tick)]))
+        return _finish(out, sr, fade_ms=5, attack_ms=2.0)
+    if kind == "cymbal":
+        n = int(1.65 * decay * sr)
+        x = _metal(n, sr, rng)
+        rise = int(0.2 * sr)
+        ping = _sweep_bp(x, [1000 + 3000 * max(0.0, 1 - i / rise) for i in range(n)], 1.5, sr)
+        cuts = [2640 + 5400 * (i / rise if i < rise else max(0.0, 1 - (i - rise) / (3.7 * decay * sr))) for i in range(n)]
+        lows = _sweep_lp(x, cuts, sr)
+        tail = _sweep_lp([a - b for a, b in zip(x, lows)], [3000 + 13000 * math.exp(-i / (0.5 * decay * sr)) for i in range(n)], sr)
+        out = [0.0] * n
+        for i in range(n):  # the highs die first, so the end is darker than the bloom
+            tail[i] *= math.exp(-i / (0.4 * decay * sr))
+            out[i] = (0.5 + v) * ping[i] * math.exp(-i / (0.05 * sr)) + 0.5 * tail[i]
+        return _finish(out, sr, fade_ms=150 * decay, attack_ms=1.0)
+    if kind == "cowbell":
+        n = int(0.7 * decay * sr)
+        x = [a + b for a, b in zip(_square(n, sr, hz), _square(n, sr, hz * 1.44))]
+        x = _mix(n, (1.0, 0, _bp(x, 2640, 1.2, sr)), (0.35, 0, x))
+        out = [s * (0.75 * math.exp(-i / (0.008 * sr)) + 0.25 * math.exp(-i / (0.12 * decay * sr))) for i, s in enumerate(x)]
+        return _finish(out, sr, fade_ms=10, attack_ms=2.0)
+    if kind == "clave":
+        n = int(0.2 * sr)
+        w = max(1, int((1.2 - v) * 0.0008 * sr))  # a softer hit is a longer contact
+        exc = [math.sin(math.pi * i / w) ** 2 for i in range(w)] + [0.0] * (n - w)
+        return _finish(_resonator(exc, hz, 0.06 * decay, sr), sr, fade_ms=5, attack_ms=0.1)
+    # bell: three phases, an atonal strike, a stretched near-harmonic body that warbles, a hum that lingers
+    n = int(5.3 * decay * sr)
+    out = [0.0] * n
+    for k, (r, a) in enumerate(((2.0, 1.0), (3.0, 0.8), (4.0, 0.7), (5.05, 0.4), (6.12, 0.3), (8.3, 0.2))):
+        f = hz * r
+        if f >= sr * 0.45:
+            break
+        beat = rng.uniform(0.6, 1.6)
+        tau = 1.4 * decay / (1 + 0.45 * k)
+        w1, w2 = 2 * math.pi * f / sr, 2 * math.pi * (f + beat) / sr
+        for i in range(n):
+            out[i] += a * 0.5 * (math.sin(w1 * i) + math.sin(w2 * i)) * math.exp(-i / (tau * sr))
+    m = int(0.25 * sr)
+    for i in range(m):  # the strike: two-operator FM, gone in a few tens of ms
+        t = i / sr
+        out[i] += 0.6 * (0.4 + v) * math.sin(2 * math.pi * hz * 5.43 * t + 4 * math.sin(2 * math.pi * hz * 7.11 * t)) * math.exp(-t / 0.03)
+    for f in (hz / 2, hz * 1.003):  # hum: two sines an octave apart, a little off, slow in and slow out
+        w = 2 * math.pi * f / sr
+        for i in range(n):
+            t = i / sr
+            out[i] += 0.3 * math.sin(w * i) * (1 - math.exp(-t / 0.3)) * math.exp(-t / (1.2 * decay))
+    return _finish(out, sr, fade_ms=700 * decay, attack_ms=1.0)  # a long fade: the hum dies away
+
+
 RECIPES = {"shaker": shaker, "modal": modal, "footstep": footstep, "click": click, "switch": switch, "beep": beep, "wind": wind,
            "fire": fire, "explosion": explosion, "whoosh": whoosh, "creak": creak, "retro": retro,
            "bubbles": bubbles, "rain": rain, "motor": motor, "engine": engine, "jet": jet, "cricket": cricket, "pluck": pluck, "ir": ir, "granular": granular,
            "sea": sea, "gunshot": gunshot, "impact": impact, "shatter": shatter, "swing": swing,
            "rolling": rolling, "scrape": scrape, "squeal": squeal,
-           "riser": riser, "downlifter": downlifter, "subdrop": subdrop}
+           "riser": riser, "downlifter": downlifter, "subdrop": subdrop, "drum": drum}
 
 
 # harvestwright: earshot https://github.com/Leonxlnx/earshot tier A 2026-12-03
@@ -1330,7 +1488,13 @@ ASK_RULES = [
                     "stick": 0.025, "broom": 0.025, "staff": 0.03, "pole": 0.03, "bat": 0.06},
       "length": {"knife": 0.25, "dagger": 0.3, "bat": 0.85, "club": 1.1, "golf": 1.1, "staff": 1.6, "pole": 1.8},
       "speed": {"fast": 40.0, "hard": 40.0, "slow": 15.0, "lazy": 12.0}}),
-    ("modal", {"hit", "knock", "clink", "clang", "strike", "tap", "bell", "chime", "ding", "bonk"}, {},
+    ("drum", {"drum", "drums", "kickdrum", "snare", "snares", "hihat", "openhat", "cymbal", "cymbals", "tom", "toms",
+              "cowbell", "clave", "claves", "bell", "bells", "churchbell", "handbell"}, {},
+     {"kind": {"kickdrum": "kick", "snare": "snare", "snares": "snare", "hihat": "hat", "openhat": "openhat", "cymbal": "cymbal",
+               "cymbals": "cymbal", "tom": "tom", "toms": "tom", "cowbell": "cowbell", "clave": "clave", "claves": "clave",
+               "bell": "bell", "bells": "bell", "churchbell": "bell", "handbell": "bell"},
+      "hz": {"churchbell": 220.0, "handbell": 880.0, "floor": 80.0}}),
+    ("modal", {"hit", "knock", "clink", "clang", "strike", "tap", "chime", "ding", "bonk"}, {},
      {"material": {w: w for w in MATERIALS}}),
 ]
 # Verbs no recipe can do: say so instead of handing back a struck tone for a tear.
@@ -1345,6 +1509,10 @@ def ask(words):
     low = re.sub(r"\bdrop[\s-]*off\b", "dropoff", low)
     low = re.sub(r"\bspool(ing)?[\s-]*(up|down)\b", r"spool\2", low)
     low = re.sub(r"\bdown[\s-]*(lifter|sweep)s?\b", r"down\1", low)
+    low = re.sub(r"\b(kick|bass)[\s-]*drums?\b|\b808[\s-]*kicks?\b", "kickdrum", low)
+    low = re.sub(r"\bhi[\s-]*hats?\b", "hihat", low)
+    low = re.sub(r"\bopen(ed)?[\s-]*hihat\b", "openhat", low)
+    low = re.sub(r"\b(church|hand)[\s-]*bells?\b", r"\1bell", low)
     toks = re.findall(r"[a-z0-9]+", low)
     toks = [t[:-1] if t.endswith("s") and t[:-1] in MATERIALS else t for t in toks]
     tset = set(toks)
@@ -1387,6 +1555,7 @@ def describe():
         doc = (fn.__doc__ or "").strip().splitlines()
         out[name] = {"params": {k: v.default for k, v in sig.parameters.items() if k not in ("sr", "rng")}, "does": doc[0] if doc else ""}
     out["modal"]["materials"] = sorted(MATERIALS)
+    out["drum"]["kinds"] = list(DRUMS)
     return out
 
 
