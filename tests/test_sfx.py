@@ -118,7 +118,7 @@ class Finish(Base):
 class Synth(Base):
     def test_every_recipe_clean_and_deterministic(self):
         for name in sorted(Y.RECIPES):
-            kw = {"seconds": 1.0} if name in ("wind", "fire", "explosion", "bubbles", "rain", "motor", "cricket") else {}
+            kw = {"seconds": 1.0} if name in ("wind", "fire", "explosion", "bubbles", "rain", "motor", "engine", "jet", "cricket") else {}
             with self.subTest(name=name):
                 x = Y.render(name, seed=3, **kw)
                 self.assertEqual(x, Y.render(name, seed=3, **kw))
