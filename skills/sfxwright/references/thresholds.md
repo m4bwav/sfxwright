@@ -40,6 +40,8 @@ OFF_KEY: a pitched effect whose note is outside the music's key reads as dissona
 
 No threshold; `find` only ranks. Distance: the attack and body band-shape gap in dB plus the envelope gap in dB (`--env-weight 1`). Five takes per family, share of a query's 4 nearest from its own family: 19 recipe families 0.908 (a `compare` loop 0.816); held out, 10 patch and tone families 1.0 (0.925). Not heard.
 
+`--segments` cuts each take where its 10 ms level falls back to the reel's noise floor (10th percentile) plus 6 dB, enters at the floor plus 10 dB or 30% of the floor-to-peak range, bridges dips under 60 ms, and splits a long sound at an onset after 0.25 s. Calibrated on a 3-reel, 21-take synthetic set (whoosh, crackle burst, click, beep, thud, metal, pluck in hiss): top hit is the true take within its own reel 18 of 21 (onset-to-onset cuts: 13), across all reels 6 of 21 (2), the right family across all reels 18 of 21 (15). Not heard.
+
 ## Mono fold-down, 2026-11-13
 
 Two unrelated channels lose 3.0 dB when summed, so a loss above that means some content cancels, not just width. Measured on this machine: 87 generated SFX takes (Stable Audio, stereo) median 0.0, 90th percentile 1.3, max 3.1 dB, so 1 of 87 flags; 38 stereo music renders max 4.6 dB, 2 flag. Planted on 22 of those takes: one channel inverted 22/22 flagged; a 10 ms channel delay 15/22; a 0.5 ms delay 4/22 (a narrow comb, mostly missed). Not heard.

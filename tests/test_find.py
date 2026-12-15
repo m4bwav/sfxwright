@@ -105,6 +105,29 @@ class Find(unittest.TestCase):
             code, res = run("find", q, lib)
             self.assertEqual(res["searched_items"], 1)
 
+    def test_takes_end_at_the_noise_floor(self):
+        rng = random.Random(3)
+        hiss = lambda sec: [0.003 * (2 * rng.random() - 1) for _ in range(int(sec * SR))]
+        swell = [0.5 * math.sin(math.pi * i / int(0.6 * SR)) ** 3 * (2 * rng.random() - 1) for i in range(int(0.6 * SR))]
+        crackles = []
+        for k in range(5):  # one burst: five crackles 50 ms apart
+            crackles += [0.6 * (2 * rng.random() - 1) * math.exp(-i / (0.002 * SR)) for i in range(int(0.01 * SR))] + [0.0] * int(0.04 * SR)
+        parts = [hiss(0.5), thud(1), hiss(0.15), swell, hiss(0.6), crackles, hiss(0.8)]
+        edges, t = [], 0.0
+        for p in parts:
+            edges.append(t)
+            t += len(p) / SR
+        reel = [v for p in parts for v in p]
+        reel = [v + 0.003 * (2 * rng.random() - 1) for v in reel]
+        takes = sfx._takes(reel, SR, 4.0)
+        self.assertEqual(len(takes), 3, takes)  # thud, the slow whoosh, one crackle burst
+        (s1, e1), (s2, e2), (s3, e3) = takes
+        self.assertLess(e1, edges[3] + 0.02)  # the thud ends before the whoosh starts
+        self.assertLess(abs(s2 - edges[3]), 0.15)  # the whoosh is its own take despite its slow attack
+        self.assertLess(e2, edges[5])  # and the gap noise after it is left out
+        self.assertLess(abs(s3 - edges[5]), 0.03)
+        self.assertLess(e3, edges[6] + 0.05)  # the trailing gap noise is not in the crackle take
+
     def test_errors(self):
         with tempfile.TemporaryDirectory() as d:
             q = write(Path(d) / "q.wav", beep(1))

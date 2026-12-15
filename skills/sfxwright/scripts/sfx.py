@@ -892,14 +892,53 @@ def cmd_timing(a):
 FIND_EXT = (".wav", ".flac", ".ogg", ".mp3", ".aif", ".aiff")
 
 
+def _takes(mono, sr, max_s, frame_ms=10.0, bridge_ms=60.0):
+    """(start_s, end_s) per take: where the level stands clear of the reel's own noise floor, so a take ends when its
+    sound has died and the gap noise is left out. Quiet dips shorter than bridge_ms stay inside one take (a burst of
+    crackles is one take); inside a long sound an onset after a held stretch starts a new take."""
+    hop = max(1, int(sr * frame_ms / 1000))
+    lv = [A.db(max(1e-6, math.sqrt(sum(v * v for v in mono[i:i + hop]) / hop))) for i in range(0, len(mono) - hop + 1, hop)]
+    if len(lv) < 4:
+        return []
+    srt = sorted(lv)
+    floor, top = srt[len(srt) // 10], srt[-1]
+    if top - floor < 15:  # no quiet gaps to cut at: fall back to the onsets
+        t = A.onsets(mono, sr)
+        return [(s, min(e, s + max_s)) for s, e in zip(t, t[1:] + [len(mono) / sr])]
+    on, off = floor + max(10.0, (top - floor) * 0.3), floor + 6.0
+    regions, start, quiet = [], None, 0
+    for i, v in enumerate(lv):
+        if start is None:
+            if v > on:
+                start, quiet = i, 0
+                while start > 0 and lv[start - 1] > off:  # walk back over a slow attack
+                    start -= 1
+        elif v < off:
+            quiet += 1
+            if quiet * frame_ms >= bridge_ms:
+                regions.append((start, i - quiet + 1))
+                start = None
+        else:
+            quiet = 0
+    if start is not None:
+        regions.append((start, len(lv) - quiet))
+    out = []
+    onset = A.onsets(mono, sr)
+    for a, b in regions:
+        s, e = a * hop / sr, b * hop / sr
+        cuts = [t for t in onset if s + 0.25 <= t <= e - 0.1]
+        for x, y in zip([s] + cuts, cuts + [e]):
+            out.append((x, min(y, x + max_s)))
+    return out
+
+
 def _find_items(path, sr, mono, segments, over_s, max_s):
     """(start_s, end_s, print) for a whole file, or for each take inside it when segments is set and it is long."""
     if segments and len(mono) > over_s * sr:
-        t = A.onsets(mono, sr)
+        t = _takes(mono, sr, max_s)
         if len(t) >= 2:
             out = []
-            for s, e in zip(t, t[1:] + [len(mono) / sr]):
-                e = min(e, s + max_s)
+            for s, e in t:
                 if e - s >= 0.03:
                     p = A.sound_print(mono[int(s * sr):int(e * sr)], sr)
                     if p:
