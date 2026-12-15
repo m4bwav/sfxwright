@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.0, 2026-12-15
+
+Kitchen and room foley (reason: harvest tsugi-foley, fixes from the independent rerun).
+
+- `synth cloth`, `synth roomtone`, `synth chop`: cloth movement (speed movements a second, weight silk to heavy coat), an indoor air bed with fan bands and a beating motor hum, and knife cuts with a wood knock trailing each crunch. Written fresh from notes on Tsugi's procedural foley breakdown. `--ask` routes cloth, room tone and chopping words.
+- Fixes from the independent rerun before merge. "electric motor hum" and "hum of a fridge motor" went to roomtone; a word that is already a trigger no longer earns a second point as a pick, and motor sits before roomtone so the named machine wins a tie. A slow cloth (speed 0.2, default 2 s) ended mid-movement at about 0.83 of peak; the take now lasts at least its first full movement, and a later movement cut by the end is shaped to fit.
+
+Tests: test_kitchen_foley (motor hum phrases, slow cloth ends at rest).
+
 ## 0.14.0, 2026-12-15
 
 Drum kit and struck metal (reason: harvest synth-secrets, fixes from the independent rerun).
