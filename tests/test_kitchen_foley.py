@@ -125,6 +125,14 @@ class Ask(unittest.TestCase):
         for k, v in params.items():
             self.assertEqual(res["params"].get(k), v, words)
 
+    def test_slow_cloth_finishes_its_movements(self):
+        for seed in (1, 2, 3):
+            for speed, seconds in ((0.2, 2.0), (0.3, 2.0), (0.2, 0.5), (0.25, 1.0)):
+                x = S.cloth(SR, random.Random(seed), seconds=seconds, speed=speed)
+                top = max(abs(v) for v in x)
+                tail = max(abs(v) for v in x[-int(0.05 * SR):])
+                self.assertLess(tail, 0.1 * top, (seed, speed, seconds))
+
     def test_words(self):
         self.check("cloth rustle", "cloth")
         self.check("jacket movement", "cloth", weight=0.7)
@@ -133,6 +141,10 @@ class Ask(unittest.TestCase):
         self.check("knife slicing onion", "chop", crunch=0.8)
         self.check("cutting board", "chop")
         self.check("ceiling fan", "motor")  # a bare fan stays the electric motor
+        self.check("electric motor hum", "motor")  # a named machine wins over the room bed
+        self.check("hum of a fridge motor", "motor")
+        self.check("motor humming", "motor")
+        self.check("hvac hum", "roomtone", hum=0.6)
 
 
 if __name__ == "__main__":

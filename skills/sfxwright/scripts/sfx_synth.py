@@ -1445,22 +1445,23 @@ def cloth(sr, rng, seconds=2.0, speed=2.0, weight=0.5):
         raise ValueError("speed must be 0.2 to 12 movements a second")
     if not 0 <= weight <= 1:
         raise ValueError("weight must be 0 to 1")
-    n = int(seconds * sr)
+    moves, k = [], 0
+    while True:  # (start, length, level) per movement; each fills about 60% of its slot, the rest is a pause
+        t0 = (k + 0.15 + rng.uniform(-0.1, 0.1)) / speed
+        if t0 >= seconds and moves:
+            break
+        moves.append((int(t0 * sr), int(rng.uniform(0.45, 0.75) / speed * sr), rng.uniform(0.4, 1.0)))
+        k += 1
+    # the take is never shorter than its first movement, so a slow cloth at the default length still finishes one
+    n = max(int(seconds * sr), moves[0][0] + moves[0][1] + int(0.03 * sr))
     w = _noise(n, rng)
     top = min(6500.0 * 0.5 ** (1.5 * weight), sr * 0.4)  # silk near 6.5 kHz, a heavy coat near 2.3 kHz
     body = _mix(n, *[(g, 0, _bp(w, top * r, 5.0, sr)) for g, r in ((0.6, 0.25), (1.0, 0.5), (0.7, 0.85))])
     swell = [0.0] * n
-    k = 0
-    while True:
-        t0 = (k + 0.15 + rng.uniform(-0.1, 0.1)) / speed
-        if t0 >= seconds:
-            break
-        m = int(rng.uniform(0.45, 0.75) / speed * sr)  # each movement fills about 60% of its slot; the rest is a pause
-        a = rng.uniform(0.4, 1.0)
-        s = int(t0 * sr)
-        for i in range(min(m, n - s)):
-            swell[s + i] += a * math.sin(math.pi * i / m) ** 2
-        k += 1
+    for s0, m, a in moves:
+        m = min(m, n - s0)  # a later movement cut by the end is shaped to fit, so it still comes to rest
+        for i in range(m):
+            swell[s0 + i] += a * math.sin(math.pi * i / m) ** 2
     flutter = _smooth_curve(n, 4.0 * speed, sr, rng)  # the fabric's own catch and release inside a movement
     out = [v * s * (0.55 + 0.45 * f) for v, s, f in zip(body, swell, flutter)]
     return _finish(out, sr, fade_ms=20, attack_ms=5)
@@ -1583,10 +1584,11 @@ ASK_RULES = [
       "rpm": {"idle": 800.0, "idling": 800.0, "cruising": 2500.0, "racing": 6000.0},
       "rpm_to": {"rev": 4500.0, "revs": 4500.0, "revving": 4500.0},
       "load": {"straining": 0.9, "labouring": 0.9, "laboring": 0.9}}),
+    # motor before roomtone: on a tie ("electric motor hum") the named machine wins over the bed
+    ("motor", {"motor", "drill", "fan", "servo"}, {}, {}),
     ("roomtone", {"roomtone", "hvac", "ventilation", "vent", "extractor", "aircon", "hum", "humming"}, {},
      {"fan": {"quiet": 0.1, "idle": 0.2, "office": 0.3, "cooking": 0.8, "busy": 0.8, "loud": 0.9},
       "hum": {"hum": 0.6, "humming": 0.6}}),
-    ("motor", {"motor", "drill", "fan", "servo"}, {}, {}),
     ("cricket", {"cricket", "crickets", "chirping"}, {}, {}),
     ("switch", {"switch", "toggle", "lightswitch"}, {}, {}),
     ("beep", {"beep", "beeping", "alarm", "ping", "notification"}, {}, {}),
@@ -1667,7 +1669,7 @@ def ask(words):
                     break
         if recipe == "modal" and not hit and "material" in chosen:
             hit = []  # a bare material word is not a strike
-        score = len(hit) * 2 + (len(used) - len(hit))
+        score = len(hit) * 2 + len(set(used) - set(hit))  # a word already counted as a trigger earns no second point as a pick
         if hit and (best is None or score > best[0]):
             best = (score, recipe, chosen, sorted(set(used)))
     blocked = sorted(tset & ASK_CANNOT)
