@@ -16,6 +16,7 @@ level (set loudness levelling): harvestwright: m1ckc3s-procedural-sounds https:/
   check     per-file readings and flags            set      one variation set: duplicates, outliers, level
   timing    a sequence: are the hits too evenly spaced or too alike
   compare   a reference against its re-encoded or re-synthesized copy: band error over time, envelope, spectrum
+  find      search a library by sound: files, or takes inside long files, ranked by likeness to a query
   degrade   plant a known fault, to test the checks
   edit      trim, fade, gain, pitch, stretch, reverse, convolve, dc, tidy, softclip, highpass, lowpass, bell
   layer     stack parts with offsets, aligned on their peaks
@@ -61,7 +62,7 @@ import sfx_patch as PT  # noqa: E402
 import sfx_daw as DAW  # noqa: E402
 import sfx_fit as FIT  # noqa: E402
 
-VERSION = "0.15.0"
+VERSION = "0.16.0"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")
@@ -883,6 +884,103 @@ def cmd_timing(a):
     if cs and A.median(cs) > A.LIMITS.get("dup_corr", 0.98):
         flags.append("SAME_SAMPLE")
     return {"ok": True, "onsets": len(t), "mean_gap_s": round(mean, 3), "gap_cv": round(cv, 3), "neighbour_corr_median": round(A.median(cs), 3) if cs else None, "flags": flags}
+
+
+# harvestwright: pe-sfx-category https://www.production-expert.com/production-expert-1/category/Sound+Effects tier - 2026-12-15
+# Search a library by sound: rank files (and, with --segments, the takes inside long recordings) by how close their
+# level-free print is to a query sound. The query can be any take, a rendered sketch or a vocal imitation.
+FIND_EXT = (".wav", ".flac", ".ogg", ".mp3", ".aif", ".aiff")
+
+
+def _takes(mono, sr, max_s, frame_ms=10.0, bridge_ms=60.0):
+    """(start_s, end_s) per take: where the level stands clear of the reel's own noise floor, so a take ends when its
+    sound has died and the gap noise is left out. Quiet dips shorter than bridge_ms stay inside one take (a burst of
+    crackles is one take); inside a long sound an onset after a held stretch starts a new take."""
+    hop = max(1, int(sr * frame_ms / 1000))
+    lv = [A.db(max(1e-6, math.sqrt(sum(v * v for v in mono[i:i + hop]) / hop))) for i in range(0, len(mono) - hop + 1, hop)]
+    if len(lv) < 4:
+        return []
+    srt = sorted(lv)
+    floor, top = srt[len(srt) // 10], srt[-1]
+    if top - floor < 15:  # no quiet gaps to cut at: fall back to the onsets
+        t = A.onsets(mono, sr)
+        return [(s, min(e, s + max_s)) for s, e in zip(t, t[1:] + [len(mono) / sr])]
+    on, off = floor + max(10.0, (top - floor) * 0.3), floor + 6.0
+    regions, start, quiet = [], None, 0
+    for i, v in enumerate(lv):
+        if start is None:
+            if v > on:
+                start, quiet = i, 0
+                while start > 0 and lv[start - 1] > off:  # walk back over a slow attack
+                    start -= 1
+        elif v < off:
+            quiet += 1
+            if quiet * frame_ms >= bridge_ms:
+                regions.append((start, i - quiet + 1))
+                start = None
+        else:
+            quiet = 0
+    if start is not None:
+        regions.append((start, len(lv) - quiet))
+    out = []
+    onset = A.onsets(mono, sr)
+    for a, b in regions:
+        s, e = a * hop / sr, b * hop / sr
+        cuts = [t for t in onset if s + 0.25 <= t <= e - 0.1]
+        for x, y in zip([s] + cuts, cuts + [e]):
+            out.append((x, min(y, x + max_s)))
+    return out
+
+
+def _find_items(path, sr, mono, segments, over_s, max_s):
+    """(start_s, end_s, print) for a whole file, or for each take inside it when segments is set and it is long."""
+    if segments and len(mono) > over_s * sr:
+        t = _takes(mono, sr, max_s)
+        if len(t) >= 2:
+            out = []
+            for s, e in t:
+                if e - s >= 0.03:
+                    p = A.sound_print(mono[int(s * sr):int(e * sr)], sr)
+                    if p:
+                        out.append((round(s, 3), round(e, 3), p))
+            if out:
+                return out
+    p = A.sound_print(mono, sr)
+    return [(0.0, round(len(mono) / sr, 3), p)] if p else []
+
+
+def cmd_find(a):
+    q = A.read_audio(a.query)
+    qp = A.sound_print(q.mono(), q.sr)
+    if qp is None:
+        raise Fail("find: the query is silent")
+    qpath = Path(a.query).resolve()
+    files = []
+    for root in a.library:
+        r = Path(root)
+        if r.is_dir():
+            files += sorted(p for p in (r.rglob("*") if not a.flat else r.iterdir()) if p.suffix.lower() in FIND_EXT)
+        elif r.is_file():
+            files.append(r)
+        else:
+            raise Fail("find: no such file or folder: %s" % root)
+    files = [f for f in files if f.resolve() != qpath][:a.max_files]
+    if not files:
+        raise Fail("find: no audio files to search")
+    hits, skipped = [], []
+    for f in files:
+        try:
+            au = A.read_audio(f)
+        except A.AudioError as e:
+            skipped.append("%s: %s" % (f, e))
+            continue
+        for s, e, p in _find_items(f, au.sr, au.mono(), a.segments, a.segment_over, a.segment_max):
+            d = A.print_distance(qp, p, a.env_weight)
+            hits.append(dict({"file": str(f), "start_s": s, "end_s": e}, **d, seconds=p["seconds"], centroid_hz=p["centroid_hz"], flatness=p["flatness"]))
+    hits.sort(key=lambda h: h["distance"])
+    return {"ok": True, "query": a.query, "query_print": {k: qp[k] for k in ("seconds", "centroid_hz", "flatness")},
+            "searched_files": len(files), "searched_items": len(hits), "hits": hits[:a.top], "skipped": skipped[:20],
+            "note": "ranked by measured likeness of spectrum and envelope, not by name or tags; listen before using, and each file's own licence still decides"}
 
 
 # harvestwright: kevintngo-audio https://github.com/kevintngo/lumenwake tier - 2026-11-28
@@ -2378,6 +2476,16 @@ def build_parser():
     c.add_argument("files", nargs="+")
     c.add_argument("--force", action="store_true", help="the set spans a force axis: flag FORCE_GAIN_ONLY when the louder takes are not brighter")
     add("timing", cmd_timing).add_argument("file")
+    c = add("find", cmd_find, help="rank a library by how close each sound is to a query sound")
+    c.add_argument("query", help="the sound to match: a take, a sketch or a vocal imitation")
+    c.add_argument("library", nargs="+", help="folders (searched with subfolders) or files")
+    c.add_argument("--top", type=int, default=10)
+    c.add_argument("--segments", action="store_true", help="split long files at their onsets and rank each take inside")
+    c.add_argument("--segment-over", type=float, default=2.0, help="seconds: only files longer than this are split")
+    c.add_argument("--segment-max", type=float, default=4.0, help="seconds: longest segment kept")
+    c.add_argument("--env-weight", type=float, default=1.0, help="weight of the envelope gap against the spectrum gap")
+    c.add_argument("--flat", action="store_true", help="do not search subfolders")
+    c.add_argument("--max-files", type=int, default=5000)
     c = add("compare", cmd_compare)
     c.add_argument("ref")
     c.add_argument("test")
