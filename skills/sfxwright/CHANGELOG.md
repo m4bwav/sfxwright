@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.0, 2026-12-15
+
+Drum kit and struck metal (reason: harvest synth-secrets, fixes from the independent rerun).
+
+- `synth drum`: kick, tom, snare, hat, openhat, cymbal, cowbell, clave and bell, written fresh from notes on the Synth Secrets percussion parts. `--ask` sends kit words to it; a bare "kick" stays a melee impact.
+- Fixes from the independent rerun before merge. The hat high-pass now follows the sample rate, so hat and openhat sit above white noise at 22.05, 44.1 and 48 kHz (before: darker at 44.1 and 48). The cymbal's darkening now waits for its 0.2 s rise, and the render is 0.2 s plus 1.45 x decay, so decay 0.2-0.4 still blooms. The clave contact pulse is capped at half a period, so a soft clave at 5-8 kHz rings at its pitch instead of a low thump.
+
+Tests: test_drum (hats at three rates, short cymbal bloom, soft high clave).
+
 ## 0.13.1, 2026-12-13
 
 Edge fixes from an independent verifier during the earshot harvest (reason: independent verifier, harvest earshot deep).
