@@ -17,7 +17,7 @@ level (set loudness levelling): harvestwright: m1ckc3s-procedural-sounds https:/
   timing    a sequence: are the hits too evenly spaced or too alike
   compare   a reference against its re-encoded or re-synthesized copy: band error over time, envelope, spectrum
   degrade   plant a known fault, to test the checks
-  edit      trim, fade, gain, pitch, stretch, reverse, convolve, dc, tidy, softclip
+  edit      trim, fade, gain, pitch, stretch, reverse, convolve, dc, tidy, softclip, highpass, lowpass, bell
   layer     stack parts with offsets, aligned on their peaks
   vary      a variation set from one or more sources
   sequence  place single hits into a walk or run with uneven timing
@@ -1061,6 +1061,49 @@ def tidy(au, head_db=-50.0, tail_db=-60.0, keep_ms=2.0, out_ms=10.0):
     return A.Audio(au.sr, out)
 
 
+# harvestwright: envato-ai-sound https://elements.envato.com/learn/c/ai-creativity/ai-sound-generation blog - 2026-12-15
+# (EQ steps from its UI sound design post: cut rumble under about 200 Hz, soften a tap's 3 to 6 kHz.)
+EQ_OPS = ("highpass", "lowpass", "bell")
+
+
+def eq_coeffs(kind, hz, q, gain_db, sr):
+    """Second-order filter coefficients from the RBJ Audio EQ Cookbook (Bristow-Johnson): b0, b1, b2, a1, a2 over a0."""
+    w = 2 * math.pi * hz / sr
+    cw, alpha = math.cos(w), math.sin(w) / (2 * q)
+    if kind == "bell":
+        g = 10 ** (gain_db / 40.0)
+        b, a = (1 + alpha * g, -2 * cw, 1 - alpha * g), (1 + alpha / g, -2 * cw, 1 - alpha / g)
+    else:
+        edge = (1 - cw) / 2 if kind == "lowpass" else (1 + cw) / 2
+        b = (edge, (1 - cw) if kind == "lowpass" else -(1 + cw), edge)
+        a = (1 + alpha, -2 * cw, 1 - alpha)
+    return b[0] / a[0], b[1] / a[0], b[2] / a[0], a[1] / a[0], a[2] / a[0]
+
+
+def eq(au, kind, hz, q=0.7071, gain_db=0.0, stages=1):
+    """Run a high-pass, low-pass or bell filter over every channel, `stages` times in series (two stages: 24 dB per octave, -6 dB at the corner)."""
+    if kind not in EQ_OPS:
+        raise Fail("eq kind is one of %s" % ", ".join(EQ_OPS))
+    if not hz or not 10 <= hz < au.sr * 0.45:
+        raise Fail("--hz is 10 Hz up to 45%% of the sample rate (%d Hz here)" % int(au.sr * 0.45))
+    if q <= 0 or stages < 1 or stages > 4:
+        raise Fail("--q is above 0 and --stages is 1 to 4")
+    b0, b1, b2, a1, a2 = eq_coeffs(kind, hz, q, gain_db, au.sr)
+    out = []
+    for c in au.channels:
+        y = list(c)
+        for _ in range(stages):
+            x1 = x2 = y1 = y2 = 0.0
+            z = []
+            for x in y:
+                v = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+                x2, x1, y2, y1 = x1, x, y1, v
+                z.append(v)
+            y = z
+        out.append(y)
+    return A.Audio(au.sr, out)
+
+
 def compress(au, thresh_db=-6.0, ratio=6.0, attack_ms=5.0, release_ms=120.0):
     """Master bus compressor: a peak follower across all channels, gain cut above the threshold by the ratio. No make-up gain."""
     ka = math.exp(-1000.0 / (attack_ms * au.sr))
@@ -1160,6 +1203,11 @@ def cmd_edit(a):
             top = max(max(abs(s) for s in c) for c in au.channels) or 1.0
             k = top / math.tanh(g * top)
             au = A.Audio(au.sr, [[k * math.tanh(g * s) for s in c] for c in au.channels])
+        elif a.op in EQ_OPS:
+            if a.op == "bell" and a.value is None:
+                raise Fail("bell needs --value, the gain in dB at --hz (below 0 cuts)")
+            au = eq(au, a.op, a.hz, a.q if a.q is not None else (1.0 if a.op == "bell" else 0.7071), a.value or 0.0, a.stages)
+            step.update({"hz": a.hz, "q": a.q, "stages": a.stages})
         elif a.op == "reverse":
             au = A.Audio(au.sr, [c[::-1] for c in au.channels])
         elif a.op == "dc":
@@ -2342,7 +2390,10 @@ def build_parser():
     c = add("edit", cmd_edit)
     c.add_argument("input")
     c.add_argument("out")
-    c.add_argument("--op", required=True, choices=("tidy", "trim", "fade", "gain", "peak", "pitch", "stretch", "reverse", "convolve", "dc", "compress", "softclip"))
+    c.add_argument("--op", required=True, choices=("tidy", "trim", "fade", "gain", "peak", "pitch", "stretch", "reverse", "convolve", "dc", "compress", "softclip") + EQ_OPS)
+    c.add_argument("--hz", type=float, help="highpass, lowpass, bell: corner or centre frequency")
+    c.add_argument("--q", type=float, help="filter Q (default 0.707 for pass filters, 1 for bell; higher is narrower)")
+    c.add_argument("--stages", type=int, default=1, help="highpass, lowpass: filters in series, 12 dB per octave each (1 to 4)")
     c.add_argument("--ratio", type=float, default=6.0, help="compress: ratio above --value dB (default -6)")
     c.add_argument("--value", type=float)
     c.add_argument("--start", type=float)
