@@ -21,6 +21,7 @@ Limits live in `LIMITS` in `sfx_audio.py`. They started as guesses from DSP book
 | MONO_LOSS | power lost when channels are summed, against their mean | above 3 dB |
 | HAAS_ECHO | delay between the two channels at the best cross-correlation (over 0.5), stereo files | above 30 ms |
 | NOISE_PERIOD | `check --noise`: highest autocorrelation at a lag of 20 ms to 1 s | above 0.3 |
+| OFF_KEY | `check --key`: steady pitch (peak 15 dB over its third-octave median, within 10 dB of the loudest) outside the key, or between notes | beyond 35 cents |
 | FORCE_GAIN_ONLY | `set --force`: louder third at least 3 dB up but its median centroid under 1.05x the softer third's | flag |
 | TOO_EVEN | spread of gaps between onsets | below 0.03 |
 | LATE, EARLY | `avsync`: median audio-minus-video event offset | beyond `--tol` frames (1) |
@@ -30,6 +31,10 @@ Limits live in `LIMITS` in `sfx_audio.py`. They started as guesses from DSP book
 ## Book checks, uncalibrated, 2026-11-19
 
 HAAS_ECHO: about 1.5-10 ms between channels widens one source; somewhere in 10-40 ms, depending on the sound, it splits into an echo (Boulanger ed., *The Csound Book*, ch. 25). 30 ms sits inside that window. Planted: a 5 ms delay reads 5 ms and stays quiet, 45 ms flags. NOISE_PERIOD: a noise buffer too short for its loop is heard as a cycle (Wilson, *Make: Analog Synthesizers*, ch. 3); planted 0.25 s of noise repeated reads near 1, fresh noise near 0. FORCE_GAIN_ONLY: a force axis whose louder takes are not brighter sounds like one hit at three volumes (Csound Book ch. 6); planted gain-only copies flag, `modal` takes with rising hardness do not. None run on real takes yet; none heard.
+
+## Key, 2026-12-15
+
+OFF_KEY: a pitched effect whose note is outside the music's key reads as dissonance, worst for UI sounds and tonal room tones heard all game long (Jacobsen, A Sound Effect, 2018). Peaks are averaged over Hann frames above -20 dB of the file's peak, 50 Hz to 5 kHz; a peak within 30 cents of a whole multiple of a lower one is its harmonic, so a harmonic A3 does not flag its C# fifth harmonic; peaks within 60 cents merge, so a glide or a detuned pair reads as one. 35 cents is half way to a wrong note, less a margin. Tuned on 14 synth recipe takes; 36 noise takes (whoosh, rain, wind, fire, explosion, footstep, shaker, granular, sea, 4 seeds each) read no pitch. Held out, 16 additive tones with noise from another generator (seed 7, 100-1500 Hz): 16 of 16 agree with A minor, pitch error median 0.1 cents. Inharmonic struck metal reads its lowest strong mode as the pitch. None heard.
 
 ## Mono fold-down, 2026-11-13
 
