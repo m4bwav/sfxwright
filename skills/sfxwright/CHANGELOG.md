@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.16.0, 2026-12-15
+
+Search a library by sound (reason: harvest pe-find, fix from the independent rerun).
+
+- `find QUERY LIBRARY...`: rank a library by how close each file sounds to a query (attack and body band shape plus the envelope), level free. `--segments` ranks the takes inside long recordings.
+- Fix from the independent rerun before merge. `--segments` ran each take on to the next onset, so slow whooshes merged into the take before, crackle bursts split one per crackle and the trailing gap noise stayed in. Each take now spans where the level stands clear of the reel's own noise floor, bridging dips under 60 ms, and ends when its sound has died. On a 3-reel, 21-take synthetic set the true take is the top hit within its own reel 18 of 21 (was 13) and across all reels 6 of 21 (was 2); the right family across all reels 18 of 21 (was 15).
+
+Tests: test_find (takes end at the noise floor).
+
 ## 0.15.0, 2026-12-15
 
 Kitchen and room foley (reason: harvest tsugi-foley, fixes from the independent rerun).
