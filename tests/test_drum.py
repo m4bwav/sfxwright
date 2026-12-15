@@ -83,6 +83,30 @@ class Metal(unittest.TestCase):
             self.assertGreater(b, 1.1 * a, seed)
             self.assertLess(c, b, seed)
 
+    def test_hats_brighter_than_white_noise_at_every_rate(self):
+        for sr in (22050, 44100, 48000):
+            noise = S._noise(sr // 4, random.Random(5))
+            ref = sr / (2 * math.pi) * math.sqrt(sum((noise[i] - noise[i - 1]) ** 2 for i in range(1, len(noise))) / sum(v * v for v in noise))
+            for kind in ("hat", "openhat"):
+                for seed in (1, 11):
+                    x = S.drum(sr, random.Random(seed), kind=kind)
+                    hz = sr / (2 * math.pi) * math.sqrt(sum((x[i] - x[i - 1]) ** 2 for i in range(1, len(x))) / sum(v * v for v in x))
+                    self.assertGreater(hz, ref, (sr, kind, seed))
+
+    def test_short_cymbal_still_blooms(self):
+        for decay in (0.2, 0.3, 0.4):
+            x = drum(11, kind="cymbal", decay=decay)
+            self.assertGreater(rms_hz(x, 0.08, 0.2), 1.1 * rms_hz(x, 0, 0.01), decay)
+            self.assertLess(rms_hz(x, 0.75 * len(x) / SR, len(x) / SR), rms_hz(x, 0.08, 0.2), decay)
+
+    def test_soft_high_clave_still_rings_at_its_pitch(self):
+        for sr in (22050, 48000):
+            for hz in (5000.0, 8000.0):
+                for v in (0.0, 0.15, 0.3):
+                    s = S.drum(sr, random.Random(1), kind="clave", hz=hz, velocity=v)[:int(0.03 * sr)]
+                    zc = sum(1 for i in range(1, len(s)) if (s[i - 1] < 0) != (s[i] < 0)) * sr / 2 / len(s)
+                    self.assertAlmostEqual(zc, hz, delta=0.06 * hz, msg=(sr, hz, v))
+
     def test_cowbell_two_tones_two_stages(self):
         x = drum(kind="cowbell", hz=600.0)
         s = x[:int(0.3 * SR)]

@@ -1359,8 +1359,8 @@ def drum(sr, rng, kind="kick", hz=None, decay=1.0, velocity=0.7):
         tau = (0.025 if kind == "hat" else 0.2) * decay
         n = int((6 * tau + 0.02) * sr)
         x = _metal(n, sr, rng)
-        for _ in range(4):
-            x = _hp(x, 6000, sr)
+        for _ in range(4):  # the cut follows the rate, so the hat sits above white noise at 22.05, 44.1 and 48 kHz alike
+            x = _hp(x, max(6000.0, 0.3 * sr), sr)
         top = max(abs(a) for a in x) or 1.0
         x = [a / top for a in x]
         tick = _bp(_noise(int(0.02 * sr), rng), 3500, 1.5, sr)
@@ -1368,16 +1368,17 @@ def drum(sr, rng, kind="kick", hz=None, decay=1.0, velocity=0.7):
         out = _mix(n, (1.0, 0, [a * b for a, b in zip(x, env)]), (0.3 * v, 0, [w * math.exp(-i / (0.002 * sr)) for i, w in enumerate(tick)]))
         return _finish(out, sr, fade_ms=5, attack_ms=2.0)
     if kind == "cymbal":
-        n = int(1.65 * decay * sr)
+        n = int((0.2 + 1.45 * decay) * sr)  # the 0.2 s rise, then a tail that scales with decay
         x = _metal(n, sr, rng)
         rise = int(0.2 * sr)
         ping = _sweep_bp(x, [1000 + 3000 * max(0.0, 1 - i / rise) for i in range(n)], 1.5, sr)
         cuts = [2640 + 5400 * (i / rise if i < rise else max(0.0, 1 - (i - rise) / (3.7 * decay * sr))) for i in range(n)]
         lows = _sweep_lp(x, cuts, sr)
-        tail = _sweep_lp([a - b for a, b in zip(x, lows)], [3000 + 13000 * math.exp(-i / (0.5 * decay * sr)) for i in range(n)], sr)
+        # the darkening waits for the 0.2 s rise, so a short cymbal still blooms before it dies
+        tail = _sweep_lp([a - b for a, b in zip(x, lows)], [3000 + 13000 * math.exp(-max(0, i - rise) / (0.5 * decay * sr)) for i in range(n)], sr)
         out = [0.0] * n
         for i in range(n):  # the highs die first, so the end is darker than the bloom
-            tail[i] *= math.exp(-i / (0.4 * decay * sr))
+            tail[i] *= math.exp(-max(0, i - rise) / (0.4 * decay * sr))
             out[i] = (0.5 + v) * ping[i] * math.exp(-i / (0.05 * sr)) + 0.5 * tail[i]
         return _finish(out, sr, fade_ms=150 * decay, attack_ms=1.0)
     if kind == "cowbell":
@@ -1388,8 +1389,9 @@ def drum(sr, rng, kind="kick", hz=None, decay=1.0, velocity=0.7):
         return _finish(out, sr, fade_ms=10, attack_ms=2.0)
     if kind == "clave":
         n = int(0.2 * sr)
-        w = max(1, int((1.2 - v) * 0.0008 * sr))  # a softer hit is a longer contact
-        exc = [math.sin(math.pi * i / w) ** 2 for i in range(w)] + [0.0] * (n - w)
+        # a softer hit is a longer contact, but never a full period, or a high clave turns into a low thump
+        w = max(1, min(int((1.2 - v) * 0.0008 * sr), int(0.5 * sr / hz)))
+        exc = [math.sin(math.pi * (i + 0.5) / w) ** 2 for i in range(w)] + [0.0] * (n - w)
         return _finish(_resonator(exc, hz, 0.06 * decay, sr), sr, fade_ms=5, attack_ms=0.1)
     # bell: three phases, an atonal strike, a stretched near-harmonic body that warbles, a hum that lingers
     n = int(5.3 * decay * sr)
