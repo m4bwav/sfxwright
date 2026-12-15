@@ -60,6 +60,7 @@ Prompts name source, material, space and time, not a story. A requested length i
 SFX check takes/*.flac --seconds 2     # readings and flags per file
 SFX check takes/*.wav --mono           # phase loss when summed; on for 3D sounds (stereo also flags HAAS_ECHO)
 SFX check bed.wav --noise              # a noise buffer repeating
+SFX check ui/*.wav --key "A minor"     # a steady pitch off the music's key (OFF_KEY); or notes --key A,C,E
 SFX set takes/step_*.wav --force       # near-duplicates, outliers, level spread; --force: louder must be brighter
 SFX timing walk.wav                    # too even, or one sample repeating
 SFX compare ref.wav copy.wav           # a re-encoded or re-synthesized copy against its reference: band_db, env_r

@@ -717,6 +717,12 @@ def cmd_check(a):
         files = a.files
     if not files:
         raise Fail("nothing to check")
+    key = None
+    if a.key:
+        try:
+            key = A.key_pitch_classes(a.key)
+        except ValueError as e:
+            raise Fail(str(e))
     for f in files:
         au = A.read_audio(f)
         m = A.measure(au)
@@ -749,6 +755,13 @@ def cmd_check(a):
             m["noise_period_corr"], m["noise_period_s"] = npd["corr"], npd["lag_s"]
             if npd["corr"] > A.LIMITS["noise_period"]:
                 flags = flags + ["NOISE_PERIOD"]
+        if key and not m.get("silent"):
+            peaks = A.tonal_peaks(au.mono(), au.sr)
+            m["key"] = key[0]
+            m["tonal"] = [{k: p[k] for k in ("note", "hz", "cents", "level_db")} for p in peaks[:4]]
+            m["off_key"] = A.key_fit(peaks, key[1], A.LIMITS["key_cents"])
+            if m["off_key"]:
+                flags = flags + ["OFF_KEY"]
         flags = [x for x in flags if x not in (a.waive or "").split(",")]
         rows.append({"file": Path(f).name, "flags": flags, **({} if not a.json else {"readings": m}), **({} if a.json else {"m": m})})
     bad = sum(1 for r in rows if r["flags"])
@@ -762,6 +775,10 @@ def cmd_check(a):
         print("%s  %.3fs sound %.3fs peak %.1f rms %.1f attack %.0fms tail %.2fs floor %.0f click %.1f%s  %s" % (
             r["file"], m["seconds"], m["sound_s"], m["peak_db"], m["rms_db"], m["attack_ms"], m["tail_s"], m["floor_db"], m["click"]["ratio"],
             " seam %.1f" % m["seam"] if "seam" in m else "", ",".join(r["flags"]) or "ok"))
+        if "key" in m:
+            heard = ", ".join("%s%+.0fc" % (p["note"], p["cents"]) for p in m["tonal"]) or "no steady pitch"
+            fixes = "; ".join("%s: edit --op pitch --value %.2f, or a bell cut at %.0f Hz" % (o["note"], o["shift_st"], o["hz"]) for o in m["off_key"])
+            print("  key %s: %s%s" % (m["key"], heard, "  off key, " + fixes if fixes else ""))
     print("%d of %d flagged; a flag means listen, not reject" % (bad, len(rows)))
     return None
 
@@ -2342,6 +2359,7 @@ def build_parser():
     c.add_argument("--mono", action="store_true", help="fold to mono and flag a loss over 3 dB; on by default for 3D sounds in a list")
     c.add_argument("--tone-match", help="a neighbouring recording: flag a fill whose bands do not match it")
     c.add_argument("--noise", action="store_true", help="noise-based sound: flag a repeating noise buffer (NOISE_PERIOD)")
+    c.add_argument("--key", help="the music's key ('A minor', 'Eb major', 'E minor pentatonic') or notes 'A,C,E': flag a steady pitch off it (OFF_KEY)")
     c.add_argument("--json", action="store_true")
     c = add("tone", cmd_tone)
     c.add_argument("input")

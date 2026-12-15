@@ -548,10 +548,149 @@ def noise_period(mono, sr, min_s=0.02, max_s=1.0):
     return {"corr": round(c[best] / e * len(x) / (len(x) - best), 3), "lag_s": round(best / r, 3)}
 
 
+# harvestwright: asfx-sound-design-guides https://www.asoundeffect.com/blog/sound-design-guides/ tier - 2026-12-15
+# A pitched effect whose note is outside the music's key reads as dissonance (Jacobsen, "How to maintain immersion",
+# A Sound Effect 2018; the sci-fi UI guide's tips say the same). Written fresh from the harvest notes.
+NOTE_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+_ENHARMONIC = {"DB": "C#", "EB": "D#", "GB": "F#", "AB": "G#", "BB": "A#", "CB": "B", "FB": "E", "E#": "F", "B#": "C"}
+SCALES = {"major": (0, 2, 4, 5, 7, 9, 11), "minor": (0, 2, 3, 5, 7, 8, 10),
+          "major pentatonic": (0, 2, 4, 7, 9), "minor pentatonic": (0, 3, 5, 7, 10)}
+
+
+def pitch_class(name):
+    n = name.strip().upper()
+    n = _ENHARMONIC.get(n, n)
+    if n not in NOTE_NAMES:
+        raise ValueError("not a note name: %r" % name)
+    return NOTE_NAMES.index(n)
+
+
+def key_pitch_classes(key):
+    """'A minor', 'Am', 'Eb major', 'C', 'E minor pentatonic', or chord or scale notes 'A,C,E'.
+    Returns (label, sorted pitch classes). Minor is natural minor."""
+    k = " ".join(key.split())
+    if "," in k:
+        pcs = sorted({pitch_class(p) for p in k.split(",") if p.strip()})
+        if not pcs:
+            raise ValueError("no notes in %r" % key)
+        return ",".join(NOTE_NAMES[p] for p in pcs), pcs
+    root, _, mode = k.partition(" ")
+    mode = mode.lower()
+    if not mode and len(root) > 1 and root[-1] == "m" and root[:-1].upper() in NOTE_NAMES + tuple(_ENHARMONIC):
+        root, mode = root[:-1], "minor"
+    mode = {"": "major", "maj": "major", "min": "minor", "pentatonic": "major pentatonic"}.get(mode, mode)
+    if mode not in SCALES:
+        raise ValueError("unknown scale %r; use major, minor, major pentatonic, minor pentatonic or notes like A,C,E" % mode)
+    r = pitch_class(root)
+    return "%s %s" % (NOTE_NAMES[r], mode), sorted((r + s) % 12 for s in SCALES[mode])
+
+
+def note_of(hz):
+    """Nearest equal-tempered note (A4 = 440 Hz) and the offset from it in cents."""
+    midi = 69 + 12 * math.log2(hz / 440.0)
+    near = int(round(midi))
+    return near, "%s%d" % (NOTE_NAMES[near % 12], near // 12 - 1), (midi - near) * 100
+
+
+def tonal_peaks(mono, sr, size=8192, n=16384, max_frames=12, lo=50.0, hi=5000.0, prominence_db=15.0, within_db=30.0):
+    """Sustained narrow spectral peaks a listener hears as pitch, harmonics folded into their fundamental.
+
+    The power spectrum is averaged over Hann frames above -20 dB of the file's peak. A peak counts when it stands
+    prominence_db over the median of its third-octave neighbourhood (main lobe left out) and within within_db of the
+    strongest such peak. A peak within 30 cents of a whole multiple of a lower kept peak is that peak's harmonic.
+    Noise beds, whooshes and broad resonances give no peaks. Returns the fundamentals, loudest first."""
+    peak = max((abs(v) for v in mono), default=0.0)
+    if peak <= 0 or len(mono) < 256 or sr <= 0:
+        return []
+    size = min(size, len(mono))
+    gate = peak * 0.1
+    hop = max(size // 2, (len(mono) - size) // max_frames) if len(mono) > size else size
+    win = [0.5 - 0.5 * math.cos(2 * math.pi * i / (size - 1)) for i in range(size)]
+    acc, frames = None, 0
+    for start in range(0, len(mono) - size + 1, hop):
+        fr = mono[start:start + size]
+        if max(abs(v) for v in fr) < gate:
+            continue
+        p = _power_spectrum([v * w for v, w in zip(fr, win)], n)
+        acc = p if acc is None else [a + b for a, b in zip(acc, p)]
+        frames += 1
+        if frames >= max_frames:
+            break
+    if acc is None:
+        return []
+    d = [10 * math.log10(v / frames + 1e-20) for v in acc]
+    hz_bin = sr / n
+    lobe = int(math.ceil(2.0 * n / size)) + 1
+    first, last = max(lobe + 1, int(lo / hz_bin)), min(len(d) - lobe - 2, int(hi / hz_bin) + 1)
+    cands = []
+    for i in range(first, last):
+        if d[i] < d[i - 1] or d[i] <= d[i + 1] or d[i] < max(d[i - lobe:i + lobe + 1]):
+            continue
+        f = i * hz_bin
+        a = max(1, int(f / 2 ** (1 / 3) / hz_bin))
+        b = min(len(d) - 1, int(f * 2 ** (1 / 3) / hz_bin))
+        a, b = min(a, i - lobe - 8), max(b, i + lobe + 8)
+        hood = [d[j] for j in range(max(1, a), min(len(d), b + 1)) if abs(j - i) > lobe]
+        if len(hood) < 4:
+            continue
+        prom = d[i] - median(hood)
+        if prom < prominence_db:
+            continue
+        y0, y1, y2 = d[i - 1], d[i], d[i + 1]
+        den = y0 - 2 * y1 + y2
+        off = 0.5 * (y0 - y2) / den if den else 0.0
+        cands.append({"hz": (i + max(-0.5, min(0.5, off))) * hz_bin, "db": y1, "prominence_db": prom})
+    if not cands:
+        return []
+    top = max(c["db"] for c in cands)
+    kept = []
+    for c in sorted((c for c in cands if c["db"] >= top - within_db), key=lambda c: -c["db"]):
+        # A glide or a detuned pair smears into neighbouring peaks: keep the loudest within 60 cents.
+        if all(abs(1200 * math.log2(c["hz"] / k["hz"])) >= 60 for k in kept):
+            kept.append(c)
+    cands, funds = kept[:16], []
+    for c in sorted(cands, key=lambda c: c["hz"]):
+        for f in funds:
+            r = c["hz"] / f["hz"]
+            k = int(round(r))
+            if k >= 2 and abs(1200 * math.log2(r / k)) < 30:
+                f["harmonics"] += 1
+                f["db"] = max(f["db"], c["db"])
+                break
+        else:
+            funds.append(dict(c, harmonics=0))
+    out, loudest = [], max(f["db"] for f in funds)
+    for f in sorted(funds, key=lambda f: -f["db"]):
+        midi, name, cents = note_of(f["hz"])
+        out.append({"hz": round(f["hz"], 1), "note": name, "pc": midi % 12, "cents": round(cents, 1),
+                    "level_db": round(f["db"] - loudest, 1),
+                    "prominence_db": round(f["prominence_db"], 1), "harmonics": f["harmonics"]})
+    return out
+
+
+def key_fit(peaks, pcs, cents_limit=35.0, within_db=10.0):
+    """Which heard pitches (peaks within within_db of the loudest) sit off the key: a pitch class outside pcs, or
+    further than cents_limit from any equal-tempered note. Each off pitch carries the shift to the nearest key note."""
+    off = []
+    for p in peaks:
+        if p["level_db"] < -within_db:
+            continue
+        if p["pc"] in pcs and abs(p["cents"]) <= cents_limit:
+            continue
+        shifts = []
+        for q in pcs:
+            st = (q - p["pc"]) % 12
+            for s in (st, st - 12):
+                shifts.append(s - p["cents"] / 100.0)
+        best = min(shifts, key=abs)
+        off.append({"note": p["note"], "hz": p["hz"], "cents": p["cents"], "shift_st": round(best, 2)})
+    return off
+
+
 # Starting thresholds, calibrated as references/thresholds.md says.
 LIMITS = {"tone_gap_db": 6.0, "dc_db": -60.0, "head_db": -50.0, "tail_db": -60.0, "click": 20.0, "floor_db": -60.0, "flat_run": 4,
           "lead_s": 0.05, "end_s": 0.25, "seam": 5.0, "seam_spectral": 1.0, "mono_loss_db": 3.0,
-          "haas_echo_ms": 30.0, "haas_corr": 0.5, "noise_period": 0.3,
+          "haas_echo_ms": 30.0, "haas_corr": 0.5, "noise_period": 0.3, "key_cents": 35.0,
           "compare_band_db": 4.0, "compare_env_r": 0.95}
 
 
