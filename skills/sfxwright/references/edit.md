@@ -10,6 +10,8 @@
 | Analog warmth, rounder peaks | `edit --op softclip --value 6` (tanh at that drive in dB, peak kept) | Linear when quiet; more drive flattens the envelope (Csound Book ch. 29-30) |
 | Tame peaks on a mix or bed | `edit --op compress --value -6 --ratio 6` | Squeezes everything over the threshold; not for one-shots, which `finish` only levels |
 | Clean ends | `edit --op tidy` | Removes DC, trims, fades to zero |
+| Rumble or hum under a one-shot | `edit --op highpass --hz 200 --stages 2` (12 dB per octave per stage) | Thins a sound whose body sits low; on a hit, try 80 to 120 Hz |
+| A harsh tap, or a top end to tame | `edit --op bell --hz 4500 --value -3` (`--q 1`; higher is narrower), or `lowpass --hz` | A vendor guide's UI starting points: cut under 200 Hz, ease 3 to 6 kHz. Not yet heard in a blind listen |
 
 A harsh sound can hide slow material: pitch train or lorry brakes down three or four octaves and listen (Murphy, *Ears to the Ground*, 2024, ch. 4). A recorded room or building as the impulse suits percussion (ch. 3). To add weight without showing the source, look at where a sound's energy sits and blend it under an instrument with energy there (ch. 1). When recording, a contact mic on a rail or fence takes vibration, not air (ch. 4). These are artists' reports, untested on generated sound.
 
