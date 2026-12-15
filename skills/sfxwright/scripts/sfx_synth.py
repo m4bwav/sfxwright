@@ -11,6 +11,7 @@ is for a blind listen to decide: see references/routes.md.
 # harvestwright: elseviersoftwarex-softx-d-16-00016 https://github.com/ElsevierSoftwareX/SOFTX-D-16-00016 tier - 2026-12-11
 # harvestwright: farnell-designing-sound-machines https://mitp-content-server.mit.edu/books/content/sectbyfn/books_pres_0/8375/designing_sound.zip/practical22.html tier - 2026-12-15
 # harvestwright: sos-synth-secrets-percussion https://www.soundonsound.com/series/synth-secrets tier - 2026-12-15
+# harvestwright: tsugi-procedural-foley https://tsugi-studio.com/blog/2022/05/24/procedural-foley-sound-design-1/ tier - 2026-12-15
 import math
 import inspect
 import random
@@ -1415,6 +1416,127 @@ def drum(sr, rng, kind="kick", hz=None, decay=1.0, velocity=0.7):
             t = i / sr
             out[i] += 0.3 * math.sin(w * i) * (1 - math.exp(-t / 0.3)) * math.exp(-t / (1.2 * decay))
     return _finish(out, sr, fade_ms=700 * decay, attack_ms=1.0)  # a long fade: the hum dies away
+# harvestwright: tsugi-procedural-foley https://tsugi-studio.com/blog/2022/05/24/procedural-foley-sound-design-1/ tier - 2026-12-15
+# Kitchen foley (cloth, room tone, chopping), written fresh from our notes on Tsugi's two-part GameSynth breakdown
+# (prose read only; their patch files were not opened). Every number below is our own starting point.
+def _smooth_curve(n, rate, sr, rng):
+    """A smooth random curve in 0..1: one random knot every 1/rate s, smoothstep between (value noise)."""
+    knots = [rng.random() for _ in range(int(n * rate / sr) + 3)]
+    out = []
+    for i in range(n):
+        x = i * rate / sr
+        k = int(x)
+        f = x - k
+        u = f * f * (3 - 2 * f)
+        out.append(knots[k] * (1 - u) + knots[k + 1] * u)
+    return out
+
+
+def _rms_norm(x):
+    r = math.sqrt(sum(v * v for v in x) / max(1, len(x))) or 1.0
+    return [v / r for v in x]
+
+
+def cloth(sr, rng, seconds=2.0, speed=2.0, weight=0.5):
+    """Cloth movement: three narrow noise bands under a train of soft swells (one per movement, with rests between) and a smooth random flutter; speed is movements a second (0.2-12), weight 0-1 lowers and darkens the bands."""
+    if not 0.2 <= seconds <= 60:
+        raise ValueError("seconds must be 0.2 to 60")
+    if not 0.2 <= speed <= 12:
+        raise ValueError("speed must be 0.2 to 12 movements a second")
+    if not 0 <= weight <= 1:
+        raise ValueError("weight must be 0 to 1")
+    n = int(seconds * sr)
+    w = _noise(n, rng)
+    top = min(6500.0 * 0.5 ** (1.5 * weight), sr * 0.4)  # silk near 6.5 kHz, a heavy coat near 2.3 kHz
+    body = _mix(n, *[(g, 0, _bp(w, top * r, 5.0, sr)) for g, r in ((0.6, 0.25), (1.0, 0.5), (0.7, 0.85))])
+    swell = [0.0] * n
+    k = 0
+    while True:
+        t0 = (k + 0.15 + rng.uniform(-0.1, 0.1)) / speed
+        if t0 >= seconds:
+            break
+        m = int(rng.uniform(0.45, 0.75) / speed * sr)  # each movement fills about 60% of its slot; the rest is a pause
+        a = rng.uniform(0.4, 1.0)
+        s = int(t0 * sr)
+        for i in range(min(m, n - s)):
+            swell[s + i] += a * math.sin(math.pi * i / m) ** 2
+        k += 1
+    flutter = _smooth_curve(n, 4.0 * speed, sr, rng)  # the fabric's own catch and release inside a movement
+    out = [v * s * (0.55 + 0.45 * f) for v, s, f in zip(body, swell, flutter)]
+    return _finish(out, sr, fade_ms=20, attack_ms=5)
+
+
+def roomtone(sr, rng, seconds=10.0, fan=0.4, hum=0.3, hum_hz=100.0):
+    """Indoor air bed: a pink rumble low-passed at 1.2-2.2 kHz, two narrow fan bands in the low mids drifting slowly, and a beating motor hum; fan 0-1 opens the rumble, widens the bands and speeds the fan."""
+    if not 1 <= seconds <= 300:
+        raise ValueError("seconds must be 1 to 300")
+    if not (0 <= fan <= 1 and 0 <= hum <= 1):
+        raise ValueError("fan and hum must be 0 to 1")
+    if not 30 <= hum_hz <= 400:
+        raise ValueError("hum_hz must be 30 to 400")
+    n = int(seconds * sr)
+    cut = 1200.0 + 1000.0 * fan
+    rumble = _rms_norm(_lp(_lp(_coloured(n, rng, "pink"), cut, sr), cut, sr))
+    spin = 0.8 + 0.4 * fan  # a harder-working fan turns faster: bands and hum move up together
+    q = 14.0 - 10.0 * fan  # wider bands as the fan works harder
+    bands = []
+    for base, rate in ((260.0, 0.13), (470.0, 0.21)):
+        ph = rng.uniform(0, 2 * math.pi)
+        centres = [base * spin * (1 + 0.03 * math.sin(2 * math.pi * rate * i / sr + ph)) for i in range(n)]
+        bands.append(_rms_norm(_sweep_bp(_noise(n, rng), centres, q, sr)))
+    f0 = hum_hz * spin
+    tone = [0.0] * n
+    for k, g in ((1, 1.0), (2, 0.5), (3, 0.25)):  # each partial as a pair 0.3 Hz apart: a slow beat in place of a chorus
+        for d in (-0.15, 0.15):
+            p0 = rng.uniform(0, 2 * math.pi)
+            step = 2 * math.pi * (k * f0 + d) / sr
+            for i in range(n):
+                tone[i] += g * math.sin(p0 + step * i)
+    tone = _rms_norm(tone)
+    fb = 0.4 + 0.6 * fan
+    mix = [r + fb * (a + b) * 0.7 + hum * 1.5 * t for r, a, b, t in zip(rumble, bands[0], bands[1], tone)]
+    return _finish(_lp(mix, 5000, sr), sr, fade_ms=150, attack_ms=150)
+
+
+WOOD_BOARD = ((190.0, 0.07), (450.0, 0.05), (920.0, 0.03))  # (Hz, t60 s): a chopping board's low and mid knock
+
+
+def chop(sr, rng, cuts=4, interval=0.4, crunch=0.7, board=0.6):
+    """Knife cuts on a board: a short saturated crunch of noise grains, high-passed, then a wood knock 30 ms later so the two do not mask; each cut varies about 15% in length and level."""
+    cuts = int(cuts)
+    if not 1 <= cuts <= 64:
+        raise ValueError("cuts must be 1 to 64")
+    if not 0.12 <= interval <= 3:
+        raise ValueError("interval must be 0.12 to 3 s")
+    if not (0 <= crunch <= 1 and 0 <= board <= 1) or crunch + board == 0:
+        raise ValueError("crunch and board must be 0 to 1, not both 0")
+    n = int(((cuts - 1) * interval + 0.45) * sr)
+    out = [0.0] * n
+    for k in range(cuts):
+        start = int((0.01 + k * interval + (rng.uniform(-0.08, 0.08) * interval if k else 0.0)) * sr)
+        m = int(0.1 * (1 + rng.uniform(-0.15, 0.15)) * sr)  # about 0.1 s of blade through the food
+        level = 1 + rng.uniform(-0.15, 0.15)
+        grains, g = [], 0.0
+        for i in range(m):
+            if rng.random() < 900.0 / sr:  # a new grain about 900 times a second
+                g = rng.uniform(0.3, 1.0)
+            g *= 0.995
+            grains.append(rng.uniform(-1, 1) * g)
+        bite = [math.tanh(3.0 * v) for v in grains]  # saturation: the crisp edge
+        bite = _hp(_hp(_hp(bite, 1500, sr), 1500, sr), 1500, sr)  # leave the lows and mids to the board
+        env = [min(1.0, i / (0.003 * sr)) * (1 - i / m) ** 1.5 for i in range(m)]
+        for i in range(m):
+            j = start + i
+            if j < n:
+                out[j] += crunch * level * 1.6 * bite[i] * env[i]
+        hit = int(0.004 * sr)
+        burst = [rng.uniform(-1, 1) * (1 - i / hit) for i in range(hit)] + [0.0] * int(0.12 * sr)
+        knock = _mix(len(burst), *[(0.02, 0, _resonator(burst, hz, t60, sr)) for hz, t60 in WOOD_BOARD])
+        at = start + int(0.03 * sr)  # the knock lags the crunch by 30 ms so neither buries the other
+        for i, v in enumerate(knock):
+            if at + i < n:
+                out[at + i] += board * level * v
+    return _finish(out, sr, fade_ms=20, attack_ms=0.5)
 
 
 RECIPES = {"shaker": shaker, "modal": modal, "footstep": footstep, "click": click, "switch": switch, "beep": beep, "wind": wind,
@@ -1422,6 +1544,7 @@ RECIPES = {"shaker": shaker, "modal": modal, "footstep": footstep, "click": clic
            "bubbles": bubbles, "rain": rain, "motor": motor, "engine": engine, "jet": jet, "cricket": cricket, "pluck": pluck, "ir": ir, "granular": granular,
            "sea": sea, "gunshot": gunshot, "impact": impact, "shatter": shatter, "swing": swing,
            "rolling": rolling, "scrape": scrape, "squeal": squeal,
+           "cloth": cloth, "roomtone": roomtone, "chop": chop,
            "riser": riser, "downlifter": downlifter, "subdrop": subdrop, "drum": drum}
 
 
@@ -1460,6 +1583,9 @@ ASK_RULES = [
       "rpm": {"idle": 800.0, "idling": 800.0, "cruising": 2500.0, "racing": 6000.0},
       "rpm_to": {"rev": 4500.0, "revs": 4500.0, "revving": 4500.0},
       "load": {"straining": 0.9, "labouring": 0.9, "laboring": 0.9}}),
+    ("roomtone", {"roomtone", "hvac", "ventilation", "vent", "extractor", "aircon", "hum", "humming"}, {},
+     {"fan": {"quiet": 0.1, "idle": 0.2, "office": 0.3, "cooking": 0.8, "busy": 0.8, "loud": 0.9},
+      "hum": {"hum": 0.6, "humming": 0.6}}),
     ("motor", {"motor", "drill", "fan", "servo"}, {}, {}),
     ("cricket", {"cricket", "crickets", "chirping"}, {}, {}),
     ("switch", {"switch", "toggle", "lightswitch"}, {}, {}),
@@ -1497,6 +1623,14 @@ ASK_RULES = [
                "bell": "bell", "bells": "bell", "churchbell": "bell", "handbell": "bell"},
       "hz": {"churchbell": 220.0, "handbell": 880.0, "floor": 80.0}}),
     ("modal", {"hit", "knock", "clink", "clang", "strike", "tap", "chime", "ding", "bonk"}, {},
+    ("cloth", {"cloth", "clothes", "clothing", "fabric", "rustle", "rustles", "rustling", "jacket", "coat", "sleeve", "garment"}, {},
+     {"weight": {"silk": 0.1, "light": 0.2, "shirt": 0.3, "denim": 0.7, "jacket": 0.7, "coat": 0.8, "leather": 0.9, "heavy": 0.9},
+      "speed": {"slow": 0.8, "slowly": 0.8, "fast": 5.0, "quick": 5.0, "quickly": 5.0, "frantic": 8.0}}),
+    ("chop", {"chop", "chops", "chopping", "chopped", "cutting", "slice", "slices", "slicing", "sliced", "dice", "dicing", "mince", "mincing"}, {},
+     {"crunch": {"onion": 0.8, "onions": 0.8, "carrot": 0.9, "carrots": 0.9, "celery": 1.0, "lettuce": 1.0, "cabbage": 1.0,
+                 "herbs": 0.3, "bread": 0.5, "meat": 0.2},
+      "interval": {"fast": 0.18, "quick": 0.2, "quickly": 0.2, "slow": 0.7, "slowly": 0.7}}),
+    ("modal", {"hit", "knock", "clink", "clang", "strike", "tap", "bell", "chime", "ding", "bonk"}, {},
      {"material": {w: w for w in MATERIALS}}),
 ]
 # Verbs no recipe can do: say so instead of handing back a struck tone for a tear.
@@ -1509,6 +1643,8 @@ def ask(words):
     low = re.sub(r"\bsub[\s-]*(bass[\s-]*)?drops?\b", "subdrop", low)
     low = re.sub(r"\b(bass|808)[\s-]*drops?[\s-]*sub\b|\bdrops?[\s-]*(the[\s-]*)?sub(bass)?\b", "subdrop", low)  # other orders
     low = re.sub(r"\bdrop[\s-]*off\b", "dropoff", low)
+    low = re.sub(r"\broom[\s-]*tones?\b", "roomtone", low)
+    low = re.sub(r"\bair[\s-]*con(ditioning|ditioner)?\b", "aircon", low)
     low = re.sub(r"\bspool(ing)?[\s-]*(up|down)\b", r"spool\2", low)
     low = re.sub(r"\bdown[\s-]*(lifter|sweep)s?\b", r"down\1", low)
     low = re.sub(r"\b(kick|bass)[\s-]*drums?\b|\b808[\s-]*kicks?\b", "kickdrum", low)
