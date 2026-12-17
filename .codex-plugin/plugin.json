@@ -1,0 +1,32 @@
+{
+  "name": "sfxwright",
+  "version": "0.17.0",
+  "description": "Plan, make, edit, check and document sound effects: a sound list on disk, procedural recipes with no model, any ComfyUI, variation sets and loops by script, measured checks, and per-file provenance that answers whether a project can ship them.",
+  "author": {
+    "name": "Mark Rogers",
+    "url": "https://github.com/m4bwav"
+  },
+  "homepage": "https://github.com/m4bwav/sfxwright",
+  "repository": "https://github.com/m4bwav/sfxwright",
+  "license": "MIT",
+  "keywords": ["sound effects", "sfx", "audio", "game audio", "foley", "procedural audio"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "sfxwright",
+    "shortDescription": "Make and check sound effects",
+    "longDescription": "sfxwright helps you plan, make, edit, check and document sound effects for games, video and apps.\n\n- Keep a sound list on disk and work through it.\n- Synthesize impacts, fire, sea, shatter, swings, machines, cloth, room tone and more from procedural recipes, with no model needed.\n- Generate with any ComfyUI server you run, then build variation sets and seamless loops by script.\n- Measure every file (loudness, peaks, clipping, silence, loop seams) instead of trusting your ears alone.\n- Record per-file provenance so you can answer whether a project may ship each sound.\n\nThe bundled Python scripts run locally. Nothing is sent anywhere except to servers you configure yourself.",
+    "developerName": "Mark Rogers",
+    "category": "Productivity",
+    "capabilities": [],
+    "websiteURL": "https://github.com/m4bwav/sfxwright",
+    "supportURL": "https://github.com/m4bwav/sfxwright/issues",
+    "privacyPolicyURL": "https://github.com/m4bwav/sfxwright/blob/main/PRIVACY.md",
+    "defaultPrompt": [
+      "Make a set of five wooden door knock variations",
+      "Check these sound files for clipping and loudness",
+      "Turn this rain recording into a seamless loop"
+    ],
+    "logo": "./assets/logo.png",
+    "composerIcon": "./assets/icon.png"
+  }
+}
