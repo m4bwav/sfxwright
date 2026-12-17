@@ -15,7 +15,7 @@ sfxwright: one skill, `skills/sfxwright/`. SKILL.md holds the workflow, `referen
 - Thresholds change only with a calibration note in `references/thresholds.md`. A heuristic is never a verdict.
 - Size budget: `python scripts/budget.py`.
 - Evergreen unit: read `skills/sfxwright/evergreen.json` before editing; log changes in its CHANGELOG with the reason, lessons in LEARNINGS. Beat `ai-sfx` feeds refreshes.
-- A release bumps `.claude-plugin/plugin.json`, `plugin.json`, `VERSION` in `sfx.py`, `metadata.version` in SKILL.md and the CHANGELOG together.
+- A release bumps `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `plugin.json`, `VERSION` in `sfx.py`, `metadata.version` in SKILL.md and the CHANGELOG together.
 - Plain short sentences, no em dashes, relative links. No AI attribution anywhere.
 
 ## Commands
