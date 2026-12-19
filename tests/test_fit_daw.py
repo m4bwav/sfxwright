@@ -36,6 +36,15 @@ class FitTest(unittest.TestCase):
         self.assertAlmostEqual(m["jump"][1], 1.5, delta=0.06)
         self.assertAlmostEqual(m["jump"][0], 0.08, delta=0.025)
 
+    def test_modal_plate_fits_as_sines(self):
+        sr = 44100
+        modes = [(310.0, 0.8, 1.0), (747.0, 1.0, 0.8), (1390.0, 0.5, 0.6), (2290.0, 0.3, 0.4)]
+        x = [sum(g * math.exp(-6.9 * i / sr / t) * math.sin(2 * math.pi * f * i / sr) for f, g, t in modes) * 0.3 for i in range(int(sr * 1.5))]
+        p = FIT.fit(A.Audio(sr, [x]), name="plate")
+        self.assertGreaterEqual(len(p["layers"]), 3)
+        self.assertTrue(all(l["source"].get("wave") == "sine" for l in p["layers"]))
+        self.assertLess(p["x-fit"]["score"], 8.0)
+
     def test_fit_is_valid_patch_and_close(self):
         p = FIT.fit(tone(600), name="t")
         self.assertEqual(PT.validate(p), [])

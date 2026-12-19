@@ -182,6 +182,22 @@ def fit(au, name="fit", refine=True, second_layer=True):
                 s = score(m, _patch(name, [best, o]))["score"]
                 if s < best_s:
                     best_s, layers = s, [best, _copy(o)]
+    if second_layer:
+        # harvestwright: earshot-fit-modal https://github.com/Leonxlnx/earshot tier A 2026-12-18
+        # A struck bell, bar or plate rings at several inharmonic modes; one tone cannot sketch it. Try one decaying
+        # sine per sustained peak (up to four), each at its own level, and keep the set if it scores better.
+        modes = A.tonal_peaks(m["mono"], m["sr"], hi=7000.0)[:4]
+        if len(modes) >= 2:
+            ml = []
+            for i, md in enumerate(modes):
+                lay = _layer(m, {"type": "osc", "wave": "sine", "freq_hz": md["hz"]})
+                lay["id"] = "mode%d" % (i + 1)
+                lay["gain_db"] = md["level_db"]
+                lay.pop("pitch", None)
+                ml.append(lay)
+            s = score(m, _patch(name, ml))["score"]
+            if s < best_s:
+                best_s, layers = s, ml
     p = _patch(name, layers)
     p["description"] = "Fitted by sfx.py fit to a sample; a sketch of it, listen before use."
     p["ranges"] = _ranges(layers)

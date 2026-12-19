@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.18.0, 2026-12-18
+
+Modal fit (reason: harvest earshot-fit-modal).
+
+- `fit` tries a modal set: one decaying sine per sustained spectral peak (up to four, each at its measured level) and keeps it when it scores closer, so struck bells, bars and plates no longer collapse to one tone plus noise. Held-out synthetic struck sounds: plate 8.99 to 7.15 band dB, bell 8.59 to 8.12, a two-mode bar and a noise hit unchanged. After earshot fit codegen (MIT), written fresh.
+
+Tests: test_fit_daw (modal plate).
+
 ## 0.17.0, 2026-12-15
 
 Crossfade law for loops (reason: harvest pse-learn-editing, fixes from the independent rerun).
