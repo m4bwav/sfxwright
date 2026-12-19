@@ -1,4 +1,5 @@
 """Fit an sfxwright-patch to a recorded sample: measure it, try a few layer shapes, keep the closest by `compare`.
+# harvestwright: earshot-fit-modal https://github.com/Leonxlnx/earshot tier A 2026-12-18
 
 The result is a small generative formula (one or two layers, an envelope, a filter, a pitch sweep) plus ranges, so
 `patch randomize` makes new variations of a sound you recorded. It is a sketch of the sample, not a copy: read the
