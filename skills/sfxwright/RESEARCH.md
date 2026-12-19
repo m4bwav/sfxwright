@@ -43,3 +43,17 @@ Breaking, swinging and thunder, read 2026-12-11 for 0.7.0. Breaking: Warren and 
 - Sources: https://arxiv.org/abs/2611.08695
 - Magnitude: minor
 - Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-keepers.json)
+
+### R-20261219-1 · 2026-12-19 · Synthetic Reference Audio: Generated Sound as an Intermediate Step to Real Library Recordings in Film
+- Summary: Pro Tools study with 13 sound designers: AI that only marks where sound is needed kept authorship and pride intact; generated placeholder audio then swapped for library recordings is the use pros accept. For sfxwright: offer spotting and reference-temp modes.
+- Track: subject
+- Sources: https://arxiv.org/abs/2612.03517
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
+
+### R-20261219-2 · 2026-12-19 · CoTTAGE: An Explainable Judge for Text-to-Audio Generation
+- Summary: Reason-then-score judge for text relevance and audio quality that correlates with human ratings and gives grounded explanations. Watch item for sfxwright take scoring.
+- Track: subject
+- Sources: https://arxiv.org/abs/2611.17644
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
