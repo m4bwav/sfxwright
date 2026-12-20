@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.27.0, 2026-12-20
+
+Chip-era series, AdLib OPL2 (procwright 0.90.0 has the generator, `sfx --chip OPL2`).
+
+- references/chip-era.md: the YM3812's 9 two-operator FM channels, connection bit, feedback, four waveforms, rhythm mode, authenticity rules, per-category mapping and sources. SKILL.md routes AdLib requests too.
+
 ## 0.26.0, 2026-12-20
 
 Chip-era series, PC speaker (procwright 0.89.0 has the generator, `sfx --chip PCSPK`).
