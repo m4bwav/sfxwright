@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.0, 2026-12-19
+
+Chip-era series, SNES (procwright 0.84.0 has the generator, `sfx --chip SNES`).
+
+- references/chip-era.md: S-DSP voices (BRR samples, 14-bit pitch, ADSR, shared noise, echo + FIR, audio-RAM budget), authenticity rules, per-category mapping and fullsnes/SNESdev sources. SKILL.md routes SNES requests too.
+
 ## 0.21.0, 2026-12-19
 
 Chip-era series, Game Boy (procwright 0.81.0 has the generator, `sfx --chip GB`).

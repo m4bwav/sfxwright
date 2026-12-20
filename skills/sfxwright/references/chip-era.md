@@ -1,6 +1,6 @@
 # Chip-era synthesis: making a sound the real chip could play
 
-Series (owner, 2026-12-19): one chip at a time, generic sounds only (no game names, characters or ripped samples). procwright owns the seeded generation and the limit checks (`pcg.py sfx --chip NES|GB --preset P`, with `--range N` for breaks and spread, `--mp4` for a clip); this page is the synthesis detail for designing or judging the sound. musicwright-game's references/chiptune.md is the music side.
+Series (owner, 2026-12-19): one chip at a time, generic sounds only (no game names, characters or ripped samples). procwright owns the seeded generation and the limit checks (`pcg.py sfx --chip NES|GB|SNES --preset P`, with `--range N` for breaks and spread, `--mp4` for a clip); this page is the synthesis detail for designing or judging the sound. musicwright-game's references/chiptune.md is the music side.
 
 ## NES (Ricoh 2A03, NTSC)
 
@@ -41,4 +41,24 @@ Per category (procwright `sfx --chip GB`): jump/coin/powerup/select/hurt = pulse
 
 Sources: Pan Docs, Audio, Audio Registers and Audio details (https://gbdev.io/pandocs/Audio.html , https://gbdev.io/pandocs/Audio_Registers.html , https://gbdev.io/pandocs/Audio_details.html); gbdev wiki, Gameboy sound hardware (https://gbdev.gg8.se/wiki/articles/Gameboy_sound_hardware).
 
-Next chips in the series: SNES SPC700, Genesis YM2612 + SN76489, C64 SID, Apple II speaker, PC speaker, AdLib OPL2, Sound Blaster, Amiga Paula.
+## SNES (S-SMP SPC700 + S-DSP)
+
+| Part | What it sounds like | Design levers |
+|---|---|---|
+| 8 sample voices | whatever BRR sample you load: no oscillators, so timbre is a sample design job; short looped single cycles (16-64 samples) save audio RAM and still give square, saw, sine or any additive wave | 14-bit pitch per voice (f = 32000 P / 4096 / L for an L-sample loop); signed 8-bit volume (negative = phase flip, an old surround trick) |
+| BRR | 4-bit nibbles with a per-block shift and one of 4 predictor filters: bright waves lose a little high end and gain a faint grit | design cycles with gentle edges; keep block 0 of a loop on filter 0 so the loop restarts clean |
+| ADSR / GAIN | hardware envelopes per voice: fast attack + quick decay to a low sustain = plucks and blips; slow attack = pads | the drivers mostly set ADSR per instrument and change volume per frame |
+| noise | one global LFSR shared by every voice set to noise, 32 rates | explosions sweep the rate down; hats and snares at high rates; two noise sounds at once must share one rate |
+| echo | delay 16-240 ms, feedback, 8-tap FIR: the console's signature room | 32-96 ms with modest feedback for lasers, coins and power-ups; FIR lowpass for a darker tail; the echo buffer costs 2 KB of audio RAM per 16 ms |
+
+Synthesis rules that make it sound authentic:
+- Output is 32 kHz through a 4-tap Gaussian interpolator, so everything is slightly soft; don't chase crisp highs.
+- Audio RAM is 64 KB for driver, music, samples and echo together: budget the echo delay against the sample set.
+- Echo on the sound effect and its feedback carry the era; keep the dry sound short and let the echo tail it.
+- No ripped instrument samples: build cycles procedurally (additive harmonics, sampled noise bursts you make yourself) and encode them to BRR.
+
+Per category (procwright `sfx --chip SNES`): jump/coin/powerup/select/hurt = square cycle; laser/blip/teleport = saw or sine cycle; explosion and hit = DSP noise; laser, coin, powerup, teleport and explosion get a seeded echo (delay, feedback, FIR flat/lowpass/soft/bright); jingle = additive lead + third-below harmony, sine bass, noise snare, echo on the lead.
+
+Sources: fullsnes, SNES APU (https://problemkaputt.de/fullsnes.htm#snesapudspbrrsamples); SNESdev wiki, S-DSP registers and BRR samples (https://snes.nesdev.org/wiki/S-DSP_registers , https://snes.nesdev.org/wiki/BRR_samples); Nintendo SNES Development Manual, book 1, sound chapter.
+
+Next chips in the series: Genesis YM2612 + SN76489, C64 SID, Apple II speaker, PC speaker, AdLib OPL2, Sound Blaster, Amiga Paula.
