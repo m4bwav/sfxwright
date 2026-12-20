@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0, 2026-12-19
+
+Chip-era series, Genesis (procwright 0.85.0 has the generator, `sfx --chip GEN`).
+
+- references/chip-era.md: YM2612 FM (algorithms, feedback, MUL ratios, operator envelopes, F-number/block) and SN76489 PSG (squares, Sega noise LFSR), authenticity rules, per-category mapping and Plutiedev/SMS Power sources. SKILL.md routes Genesis requests too.
+
 ## 0.22.0, 2026-12-19
 
 Chip-era series, SNES (procwright 0.84.0 has the generator, `sfx --chip SNES`).

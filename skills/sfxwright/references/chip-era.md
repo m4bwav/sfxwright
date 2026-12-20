@@ -61,4 +61,24 @@ Per category (procwright `sfx --chip SNES`): jump/coin/powerup/select/hurt = squ
 
 Sources: fullsnes, SNES APU (https://problemkaputt.de/fullsnes.htm#snesapudspbrrsamples); SNESdev wiki, S-DSP registers and BRR samples (https://snes.nesdev.org/wiki/S-DSP_registers , https://snes.nesdev.org/wiki/BRR_samples); Nintendo SNES Development Manual, book 1, sound chapter.
 
-Next chips in the series: Genesis YM2612 + SN76489, C64 SID, Apple II speaker, PC speaker, AdLib OPL2, Sound Blaster, Amiga Paula.
+## Genesis / Mega Drive (YM2612 FM + SN76489 PSG)
+
+| Part | What it sounds like | Design levers |
+|---|---|---|
+| 6 FM channels, 4 operators | the console's bite: brassy, metallic, bell-like and slap-bass tones from phase modulation | 8 algorithms (chain = growl, two pairs = two-tone, all carriers = organ); feedback 0..7 on operator 1 turns a sine into a saw then noise; MUL ratios (0 = x0.5, 1..15) pick the harmonics, odd ratios like 7 or 14 give bells; modulator TL (0.75 dB steps) sets brightness |
+| FM envelopes | per-operator AR, D1R, SL, D2R, RR | fast decay on the modulator = a bright attack that dulls (plucks, coins); slow attack on the carrier = swells |
+| pitch | 11-bit F-number plus a 3-bit octave block, f = fnum x 53267 x 2^(block-1) / 2^20 | sweeps rewrite the F-number per frame; crossing a block boundary needs both registers |
+| PSG tones | 3 plain squares, 10-bit dividers (f = 3579545 / 32N), 2 dB volume steps | true square leads, beeps and arpeggios beside the FM |
+| PSG noise | Sega 16-bit LFSR: white or periodic (buzzy), three fixed rates or tone 3's divider | explosions and hits; clock it from a silent tone 3 to sweep the noise pitch |
+| board | Model 1 output low-pass near 3.4 kHz; 9-bit FM DAC | keep the treble modest; grit comes from the DAC and FM, not from hiss |
+
+Synthesis rules that make it sound authentic:
+- Lean on FM: two-operator patches already cover most period sound effects; feedback is the cheapest brightness knob.
+- Use the PSG for the squares and the noise; FM channels are the scarce, valuable ones when music is playing.
+- Channel 6 can be an 8-bit PCM DAC for drum samples; make your own samples, never lift them.
+
+Per category (procwright `sfx --chip GEN`): jump/coin/powerup/select/hurt = PSG square; saw sounds (laser, some blips) = one-operator FM saw by feedback 6; sine sounds = seeded two-operator bell or e-piano; explosion = white PSG noise clocked by tone 3; hit = periodic noise; jingle = FM lead (brass, e-piano or bell) + FM bass + PSG harmony + noise hat.
+
+Sources: Plutiedev, YM2612 registers and PSG (https://plutiedev.com/ym2612-registers , https://plutiedev.com/psg); SMS Power, SN76489 (https://www.smspower.org/Development/SN76489); Sega Genesis Technical Overview, sound sections.
+
+Next chips in the series: C64 SID, Apple II speaker, PC speaker, AdLib OPL2, Sound Blaster, Amiga Paula.
