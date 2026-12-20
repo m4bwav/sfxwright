@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.0, 2026-12-19
+
+Chip-era series, Game Boy (procwright 0.81.0 has the generator, `sfx --chip GB`).
+
+- references/chip-era.md: Game Boy DMG APU voices (pulse with hardware sweep, wave RAM with 4 output levels, noise clock r/s and 7-bit width), authenticity rules, per-category mapping and Pan Docs/gbdev sources. SKILL.md routes Game Boy requests too.
+
 ## 0.20.0, 2026-12-19
 
 Chip-era series, NES first (owner series; procwright 0.80.0 has the generator).
