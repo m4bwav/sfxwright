@@ -3,7 +3,7 @@ name: sfxwright
 description: "Plan, make, edit, check and document sound effects for games, film, video and apps, keeping each file's source and licence on disk. A brief, shot list or game event list becomes a sound list; sounds come from procedural recipes with no model, any reachable ComfyUI, hosted APIs or CC0 libraries; variation sets, loops, layers and footstep sequences are built by script; measured checks catch clipping, clicks, DC, cut ends, padding and bad seams; `ship` answers 'can we ship this?'. Use whenever a project needs a sound effect or foley: 'I need a door creak', 'sound list for my game', 'footsteps on gravel', 'add sound to this cut', 'six variations of this hit', 'why does this loop click', 'can I use this Freesound file commercially', 'which AI model for SFX'. Also first for any request to recreate a sound from a named film or a famous trademarked sound. Whole music cues and songs are musicwright; voices are voicewright. Also 'refresh sfxwright'."
 license: MIT
 metadata:
-  version: 0.23.0
+  version: 0.24.0
 ---
 
 # sfxwright
@@ -49,7 +49,7 @@ SFX register sounds.json crate takes/crate_01.flac
 
 A sound built from layers, envelopes, sweeps, LFOs and effects goes in an `sfxwright-patch` JSON: [references/patch.md](references/patch.md). Start from `patch starters`; `patch check` flags loud, long, high layers. To turn a recorded sound into a patch you can vary, `SFX fit sample.wav --render fit.wav`; to hear or arrange takes in Audacity or LMMS, `SFX daw export|open`; provenance into the WAV, `SFX daw bext`: [references/daw.md](references/daw.md).
 
-Retro sounds that must obey a real chip (NES, Game Boy, SNES, Genesis; SID, PC to follow): synthesis detail in [references/chip-era.md](references/chip-era.md); seeded, limit-checked takes come from procwright `sfx --chip NES`, `--chip GB`, `--chip SNES` or `--chip GEN`.
+Retro sounds that must obey a real chip (NES, Game Boy, SNES, Genesis, C64 SID; Apple II, PC to follow): synthesis detail in [references/chip-era.md](references/chip-era.md); seeded, limit-checked takes come from procwright `sfx --chip NES`, `--chip GB`, `--chip SNES`, `--chip GEN` or `--chip SID`.
 
 Style kits (which UI or launch roles to plan, which a calm style leaves out, relative levels): [references/kits.md](references/kits.md).
 

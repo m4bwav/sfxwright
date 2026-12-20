@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.0, 2026-12-20
+
+Chip-era series, C64 SID (procwright 0.86.0 has the generator, `sfx --chip SID`).
+
+- references/chip-era.md: SID voices and waveforms, pulse-width modulation, ADSR gating, ring mod and hard sync, the resonant filter, noise LFSR, authenticity rules, per-category mapping and sources. SKILL.md routes C64 requests too.
+
 ## 0.23.0, 2026-12-19
 
 Chip-era series, Genesis (procwright 0.85.0 has the generator, `sfx --chip GEN`).

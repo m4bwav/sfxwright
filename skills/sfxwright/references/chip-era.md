@@ -81,4 +81,24 @@ Per category (procwright `sfx --chip GEN`): jump/coin/powerup/select/hurt = PSG 
 
 Sources: Plutiedev, YM2612 registers and PSG (https://plutiedev.com/ym2612-registers , https://plutiedev.com/psg); SMS Power, SN76489 (https://www.smspower.org/Development/SN76489); Sega Genesis Technical Overview, sound sections.
 
-Next chips in the series: C64 SID, Apple II speaker, PC speaker, AdLib OPL2, Sound Blaster, Amiga Paula.
+## Commodore 64 (MOS 6581 / 8580 SID)
+
+| Part | What it sounds like | Design levers |
+|---|---|---|
+| 3 voices | thick, analog-feeling 8-bit computer sound | each voice picks triangle (soft, flute-like), sawtooth (buzzy), pulse (hollow to nasal by width) or noise; 16-bit pitch, f = Fn x 1022727 / 2^24 |
+| pulse width | 12-bit, duty = PW / 4096 | sweep PW every frame (PWM) for the chorus-like shimmer the C64 is known for |
+| ADSR | 4-bit attack, decay, sustain, release per voice, gated by the driver | no per-frame volume register: shape each sound by ADSR; retrigger needs the gate off for a frame |
+| ring mod / hard sync | ring: voice N's triangle times voice N-1's square (bell, gong, metallic); sync: voice N restarts on each cycle of voice N-1 | sweep the synced voice's pitch for the classic sync growl; the modulator voice can stay silent |
+| filter | one resonant low/band/high pass, 11-bit cutoff, 4-bit resonance, any voices routed through | cutoff sweeps on bass and noise are the signature; the 6581's curve differs chip to chip, the 8580 is cleaner |
+| noise | 23-bit LFSR whose pitch follows the voice frequency | explosions through a closing low-pass; short high bursts as hats |
+
+Synthesis rules that make it sound authentic:
+- Three voices total: drums usually steal a voice for a frame or two (noise burst, then back to the note), the multiplexing trick.
+- Use the filter; an unfiltered SID sounds thin.
+- No sampled drums needed; never lift samples or tunes.
+
+Per category (procwright `sfx --chip SID`): square sounds = pulse with the duty as width (teleport sweeps it); saw = sawtooth, a saw laser hard-synced to a silent voice 3; sine = triangle ring-modulated by voice 3; noise = noise through the low-pass sweeping shut; jingle = pulse lead with PW sweep, filtered saw bass, voice 3 shared by a noise hat and a triangle harmony.
+
+Sources: MOS 6581 SID datasheet; Commodore 64 Programmer's Reference Guide, chapter 4 and appendix O; reSID (https://github.com/libsidplayfp/resid); Codebase64 SID articles (https://codebase64.org/doku.php?id=base:sid_programming).
+
+Next chips in the series: Apple II speaker, PC speaker, AdLib OPL2, Sound Blaster, Amiga Paula.
