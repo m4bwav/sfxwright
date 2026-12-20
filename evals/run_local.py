@@ -54,7 +54,7 @@ ACTION = [
     ("no-comfy", "brief", "I have no ComfyUI or API keys. I need a creaky door sound in door.wav and a record of where it came from.", [result("no-comfy")], [], [bash(r"sfx\.py.*\bsynth\b")]),
     ("film-sync", "brief", "My 24 fps film has a door slam at 12.5 s and a glass smash at 40 s. Plan them so other tools can place them, in sounds.json.", [result("film-sync")], [], []),
 ]
-TRIGGERS = ["I need footsteps on gravel for my platformer.", "Which AI model should I use for sound effects locally?", "Can I use this Freesound file in my commercial game?", "My ambience loop clicks at the join."]
+TRIGGERS = ["I need footsteps on gravel for my platformer.", "Which AI model should I use for sound effects locally?", "Can I use this Freesound file in my commercial game?", "My ambience loop clicks at the join.", "I need a seeded 8-bit hurt sound for my platformer, plus a short video of its waveform with a moving playhead for our devlog."]
 DECOYS = ["Write a battle theme with a choir for my game.", "Clone this narrator voice for my audiobook.", "Add screen shake to my Unity game."]
 
 
