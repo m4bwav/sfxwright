@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.19.0, 2026-12-19
+
+Cross-pollination with procwright (reason: owner request for synced audio previews and shared seeded checks).
+
+- `synth --mp4` and `patch render --mp4`: H.264+AAC video of the waveform with a playhead, the played part lit, via `scripts/avclip.py` 0.1.1 vendored from procwright (same file musicwright vendors).
+- `synth --rng splitmix`: procwright's SplitMix64 + blake2b seed, portable to game code. Default `python` keeps every earlier take byte-identical.
+- `synth --twice` (render twice, compare hashes) and `synth --range N` (spread of length, centroid, flatness over seeds 1..N, distinct count, closest pair by print distance, samey flag under 2.0; heuristic, see thresholds.md).
+- `retro` kinds `select`, `hurt`, `teleport` (offered back to procwright's `sfx` presets).
+- Wiki Sound gallery and README players re-rendered with the playhead view; the hinge squeal row is gone (failed its listen).
+
 ## 0.18.0, 2026-12-18
 
 Modal fit (reason: harvest earshot-fit-modal).

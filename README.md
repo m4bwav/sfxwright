@@ -8,39 +8,39 @@ AI sound effects tend to fail in the same ways: a 3 second request returns 1.6 s
 
 ## Hear it
 
-Nine sounds from `sfx.py synth` and `sfx.py patch`, made with no model and no download. Each video is the sound over its waveform; press play with audio on.
+Nine sounds from `sfx.py synth` and `sfx.py patch`, made with no model and no download. Each video is the sound over its waveform with a playhead that lights the played part; press play with audio on. Add `--mp4 out.mp4` to `synth` or `patch render` to make your own.
 
 **Explosion**: `sfx.py synth explosion --seed 7`
 
-https://github.com/user-attachments/assets/9ecb75c1-f352-4a9d-9ca8-bded81207c9e
+https://github.com/user-attachments/assets/c5d0c6c7-6293-4de7-a2ff-83f8455d3812
 
 **Fire**: `sfx.py synth fire --seed 7 --seconds 6`
 
-https://github.com/user-attachments/assets/d89a4ef6-7261-49fe-b058-dccefbd0f320
+https://github.com/user-attachments/assets/f83e07af-9d5a-4c93-809b-97314496481e
 
 **Sea** with 2 m waves and a 12 m/s wind: `sfx.py synth sea --seed 7 --seconds 8 --hs 2 --wind 12`
 
-https://github.com/user-attachments/assets/1cdb04cc-8629-49a1-9cb4-1fab7fa85b9e
+https://github.com/user-attachments/assets/08ccbcfe-de57-48da-83bc-adb5e93cb83d
 
 **Retro blip**: `sfx.py synth retro --seed 7`
 
-https://github.com/user-attachments/assets/c51cd269-a096-4267-ac35-2d3d9ed02bc8
+https://github.com/user-attachments/assets/87a28f60-033c-4ba1-98f6-8d06378aada1
 
 **Breaking glass**: `sfx.py synth shatter --seed 7`
 
-https://github.com/user-attachments/assets/6815a08c-d43f-4d00-b6c2-4913c407ccb9
+https://github.com/user-attachments/assets/65306c6a-3572-4486-bdf4-d43444cc3af7
 
 **Sword swing**: `sfx.py synth swing --seed 7 --param thickness=0.006`
 
-https://github.com/user-attachments/assets/263b5810-6a0b-4f37-b746-a3a611a958fa
+https://github.com/user-attachments/assets/f9f7af6c-fbcd-42bb-a2a5-59e3e9703a2c
 
 **Gunshot**: `sfx.py synth gunshot --seed 7`
 
-https://github.com/user-attachments/assets/b6a1cc0e-7d05-43ba-a439-fe3154254f1d
+https://github.com/user-attachments/assets/6e238df3-c304-4e1c-b8a7-bbe6bc9adc39
 
 **UI confirm**: `sfx.py patch render patches/ui_confirm.json --seed 7`
 
-https://github.com/user-attachments/assets/af4dee1e-84a9-41c4-aa13-985c74df3b40
+https://github.com/user-attachments/assets/180f02ca-bd57-4ec0-8642-4d8b4f69c114
 
 More in the [Sound gallery](https://github.com/m4bwav/sfxwright/wiki/Sound-Gallery) on the wiki.
 

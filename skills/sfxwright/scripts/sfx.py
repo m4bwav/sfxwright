@@ -62,7 +62,7 @@ import sfx_patch as PT  # noqa: E402
 import sfx_daw as DAW  # noqa: E402
 import sfx_fit as FIT  # noqa: E402
 
-VERSION = "0.18.0"
+VERSION = "0.19.0"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")
@@ -494,6 +494,66 @@ def cmd_gen(a):
     return res
 
 
+def write_mp4(wav, mp4, title):
+    """Waveform-playhead MP4 (H.264+AAC) via the vendored avclip.py: a 16-bit copy of the take, wave view."""
+    import tempfile
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import avclip
+    au = A.read_audio(wav)
+    with tempfile.TemporaryDirectory() as td:
+        tmp = os.path.join(td, "take16.wav")
+        A.write_wav(tmp, A.Audio(au.sr, [au.channels[0]]), bits=16)
+        try:
+            avclip.render(tmp, str(mp4), events=None, view="wave", title=title)
+        except (RuntimeError, OSError, ValueError, subprocess_error()) as e:
+            raise Fail("--mp4: %s" % e)
+    return str(mp4)
+
+
+def subprocess_error():
+    import subprocess
+    return subprocess.SubprocessError
+
+
+def synth_twice(recipe, sr, seed, rng_kind, params):
+    """Render the same take twice; the sample hashes must match (determinism check, as procwright's --twice)."""
+    h = []
+    for _ in range(2):
+        x = S.render(recipe, sr=sr, seed=seed, rng_kind=rng_kind, **params)
+        h.append(hashlib.sha256(struct.pack("<%dd" % len(x), *x)).hexdigest()[:16])
+    return {"ok": h[0] == h[1], "twice": {"identical": h[0] == h[1], "hashes": h}}
+
+
+def synth_range(recipe, sr, n, rng_kind, params):
+    """Expressive range over seeds 1..n: spread of length, centroid and flatness, distinct takes, and a samey flag
+    when the closest pair of takes sits under the print distance `find` calls a near-duplicate."""
+    rows, prints = [], []
+    for sd in range(1, n + 1):
+        x = S.render(recipe, sr=sr, seed=sd, rng_kind=rng_kind, **params)
+        st = A.spectrum_stats(x, sr)
+        rows.append({"seed": sd, "seconds": round(len(x) / sr, 3), "centroid_hz": st["centroid_hz"], "flatness": st["flatness"],
+                     "hash": hashlib.sha256(struct.pack("<%dd" % len(x), *x)).hexdigest()[:16]})
+        prints.append(A.sound_print(x, sr))
+
+    def span(k):
+        v = sorted(r[k] for r in rows if r[k] is not None)
+        return {"min": v[0], "median": v[len(v) // 2], "max": v[-1]} if v else None
+    dmin = None
+    for i in range(n):
+        for j in range(i + 1, n):
+            if prints[i] and prints[j]:
+                d = A.print_distance(prints[i], prints[j])["distance"]
+                dmin = d if dmin is None else min(dmin, d)
+    out = {"recipe": recipe, "seeds": n, "rng": rng_kind, "distinct": len({r["hash"] for r in rows}),
+           "seconds": span("seconds"), "centroid_hz": span("centroid_hz"), "flatness": span("flatness"),
+           "closest_pair": None if dmin is None else round(dmin, 3)}
+    out["samey"] = out["distinct"] < n or (dmin is not None and dmin < SAMEY_DISTANCE)
+    return {"ok": True, "range": out}
+
+
+SAMEY_DISTANCE = 2.0  # print_distance under this reads as the same sound twice; see references/thresholds.md
+
+
 def cmd_synth(a):
     # harvestwright: earshot https://github.com/Leonxlnx/earshot tier A 2026-12-03
     if a.ask:
@@ -511,8 +571,6 @@ def cmd_synth(a):
         raise Fail("synth needs a recipe or --ask")
     if a.recipe == "list":
         return {"ok": True, "recipes": S.describe()}
-    if not a.out:
-        raise Fail("synth needs --out")
     params = {}
     for k in ("hs", "tp", "wind", "foam", "seconds"):  # sea-state flags, mainly for `synth sea`
         if getattr(a, k, None) is not None:
@@ -530,21 +588,43 @@ def cmd_synth(a):
     sec = params.get("seconds")
     if a.recipe in ("riser", "downlifter", "subdrop") and isinstance(sec, float) and not sec > 0:
         return {"ok": False, "error": "%s: seconds must be above 0, got %g" % (a.recipe, sec), "exit": 2}
+    rk = getattr(a, "rng", None) or "python"
+    try:
+        if getattr(a, "twice", False):
+            return synth_twice(a.recipe, a.sr, a.seed, rk, params)
+        if getattr(a, "range", None):
+            if a.range < 2:
+                raise Fail("--range needs at least 2 seeds")
+            return synth_range(a.recipe, a.sr, a.range, rk, params)
+    except TypeError:
+        raise Fail("%s: a --param has the wrong name or type, given %s; see references/routes.md" % (a.recipe, sorted(params)))
+    except ValueError as e:
+        raise Fail(str(e))
+    if not a.out:
+        raise Fail("synth needs --out")
+    if getattr(a, "mp4", None) and a.takes != 1:
+        raise Fail("--mp4 takes one take; drop --takes or render each seed")
     outp = Path(a.out)
     files = []
     for i in range(a.takes):
         seed = a.seed + i
         try:
-            x = S.render(a.recipe, sr=a.sr, seed=seed, **params)
+            x = S.render(a.recipe, sr=a.sr, seed=seed, rng_kind=rk, **params)
         except TypeError:
             raise Fail("%s: a --param has the wrong name or type, given %s; see references/routes.md" % (a.recipe, sorted(params)))
         except ValueError as e:
             raise Fail(str(e))
         f = outp if a.takes == 1 and outp.suffix else (outp if not outp.suffix else outp.parent) / ("%s_%02d.wav" % (a.name or a.recipe, i + 1))
         A.write_wav(f, A.Audio(a.sr, [x]))
-        write_side(f, {"type": "procedural", "recipe": a.recipe, "params": params, "seed": seed, "licence": "procedural", "tool": "sfxwright %s" % VERSION, "date": today(), "ai_generated": False})
+        side = {"type": "procedural", "recipe": a.recipe, "params": params, "seed": seed, "licence": "procedural", "tool": "sfxwright %s" % VERSION, "date": today(), "ai_generated": False}
+        if rk != "python":
+            side["rng"] = rk
+        write_side(f, side)
         files.append(str(f))
-    return {"ok": True, "files": files}
+    res = {"ok": True, "files": files}
+    if getattr(a, "mp4", None):
+        res["mp4"] = write_mp4(files[0], a.mp4, " ".join([a.recipe] + ["%s=%s" % kv for kv in sorted(params.items())] + ["seed %d" % a.seed]))
+    return res
 
 
 def cmd_patch(a):
@@ -582,7 +662,10 @@ def cmd_patch(a):
     A.write_wav(a.out, A.Audio(sr, chans))
     seed = a.seed if a.seed is not None else p.get("seed", 1)
     write_side(a.out, {"type": "procedural", "recipe": "patch", "params": {"patch": p.get("name", Path(a.patch).stem), "file": Path(a.patch).name}, "seed": seed, "licence": "procedural", "tool": "sfxwright %s" % VERSION, "date": today(), "ai_generated": False})
-    return {"ok": True, "file": a.out, "seconds": round(len(chans[0]) / sr, 3), "channels": len(chans), "flags": PT.check(p)}
+    res = {"ok": True, "file": a.out, "seconds": round(len(chans[0]) / sr, 3), "channels": len(chans), "flags": PT.check(p)}
+    if getattr(a, "mp4", None):
+        res["mp4"] = write_mp4(a.out, a.mp4, "%s  seed %s" % (p.get("name", Path(a.patch).stem), seed))
+    return res
 
 
 def cmd_fit(a):
@@ -2415,6 +2498,10 @@ def build_parser():
     c.add_argument("--seed", type=int, default=1)
     c.add_argument("--sr", type=int, default=44100)
     c.add_argument("--param", action="append", help="name=value for the recipe")
+    c.add_argument("--mp4", help="also write an H.264+AAC MP4: the waveform with a playhead synced to the sound (needs ffmpeg)")
+    c.add_argument("--rng", choices=("python", "splitmix"), help="python (default) or splitmix: portable SplitMix64, same as procwright")
+    c.add_argument("--twice", action="store_true", help="render twice and check the takes are identical; writes nothing")
+    c.add_argument("--range", type=int, metavar="N", help="expressive range over seeds 1..N; writes nothing")
     for k, h in (("hs", "sea: significant wave height m"), ("tp", "sea: peak period s"), ("wind", "sea: wind U10 m/s"), ("foam", "sea: whitecap cover 0..1"), ("seconds", "length s")):
         c.add_argument("--" + k, type=float, help=h)
     c = add("patch", cmd_patch, help="render, validate, check or randomize an sfxwright-patch JSON; starters copies examples")
@@ -2424,6 +2511,7 @@ def build_parser():
     c.add_argument("--seed", type=int)
     c.add_argument("--amount", type=float, default=0.3, help="randomize: 0..1 of the way to a random point in each range")
     c.add_argument("--sr", type=int)
+    c.add_argument("--mp4", help="render: also write a waveform-playhead MP4 (needs ffmpeg)")
     c = add("fit", cmd_fit, help="fit a synth patch to a recorded sample, so it can be varied and regenerated")
     c.add_argument("file")
     c.add_argument("--out")
