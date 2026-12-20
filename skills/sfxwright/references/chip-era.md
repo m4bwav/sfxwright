@@ -139,4 +139,23 @@ Per category (procwright `sfx --chip PCSPK`): square, saw and sine = the timer s
 
 Sources: Intel 8253 and 8254 datasheets; IBM PC Technical Reference (1981) and PC AT Technical Reference (1984), timer and port 61h; RealSound-style PWM playback as described in Ralf Brown's port list (ports 40h-43h, 61h).
 
-Next chips in the series: AdLib OPL2, Sound Blaster, Amiga Paula.
+## AdLib (Yamaha YM3812 "OPL2")
+
+| Part | What it sounds like | Design levers |
+|---|---|---|
+| 2-op FM channel (x9) | thin, glassy or reedy FM; less dense than 4-op Genesis FM | modulator into carrier (CNT 0) or both heard (CNT 1); TL 0..63 of the modulator sets brightness; MULT ratios (0.5, 1..10, 12, 15) set the harmonic family |
+| feedback | 0..7 on the modulator | 5-6 gives saw-like buzz, 7 turns into noise |
+| waveforms | sine, half-sine, abs-sine, quarter sine (OPL2 only has these four; 8 is OPL3) | non-sine waveforms give the classic hollow, nasal AdLib timbres |
+| pitch | 10-bit F-number and 3-bit block at 49716 Hz, a few cents at worst | per-frame F-number writes for slides and arpeggios |
+| rhythm mode | channels 7-9 become kick, snare, tom, cymbal and hi-hat | gives a drum kit but leaves 6 melodic channels |
+
+Synthesis rules that make it sound authentic:
+- Two operators only: a bright sound needs a loud modulator, not stacked layers.
+- No noise channel: explosions are feedback-7 FM or rhythm-mode snare and hat.
+- No sample playback on the AdLib itself (that is the Sound Blaster's DAC).
+
+Per category (procwright `sfx --chip OPL2`): square = modulator at 2x the carrier (odd harmonics), saw = feedback 6, sine = additive organ, noise = feedback-7 self-modulation; jingle = lead, harmony and bass on channels 1-3 with rhythm-mode drums.
+
+Sources: Yamaha YM3812 Application Manual and YM3014B datasheet; Ad Lib Programmer's Guide (1987); Jeffrey S. Lee, Programming the AdLib/Sound Blaster FM Music Chips (1992).
+
+Next chips in the series: Sound Blaster, Amiga Paula.
