@@ -18,6 +18,78 @@ import random
 import re
 
 
+# --- SplitMix64 RNG, the same generator as procwright's pcg.py Rng ---
+# Python's random.Random with a str seed is stable across platforms, but it is
+# Mersenne Twister seeded through sha512, which a game engine cannot easily
+# reproduce. SplitMix64 is a few lines in any language, so `--rng splitmix`
+# gives a take that C#, Lua or GDScript can regenerate from the same seed.
+MASK64 = (1 << 64) - 1
+
+
+def seed_int(*parts):
+    """Stable 64-bit seed from any labels; same as procwright's seed_int."""
+    import hashlib
+    text = "\x1f".join(str(p) for p in parts)
+    return int.from_bytes(hashlib.blake2b(text.encode("utf-8"), digest_size=8).digest(), "little")
+
+
+class SplitMix:
+    """SplitMix64 with the random.Random methods the recipes use."""
+
+    def __init__(self, *parts):
+        self.s = seed_int(*parts)
+        self._g = None
+
+    def next64(self):
+        self.s = (self.s + 0x9E3779B97F4A7C15) & MASK64
+        z = self.s
+        z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & MASK64
+        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & MASK64
+        return z ^ (z >> 31)
+
+    def random(self):
+        return (self.next64() >> 11) / float(1 << 53)
+
+    def below(self, n):
+        if n <= 0:
+            raise ValueError("n must be positive")
+        limit = (1 << 64) - ((1 << 64) % n)
+        while True:
+            r = self.next64()
+            if r < limit:
+                return r % n
+
+    def uniform(self, a, b):
+        return a + (b - a) * self.random()
+
+    def randrange(self, a, b=None):
+        lo, hi = (0, a) if b is None else (a, b)
+        return lo + self.below(hi - lo)
+
+    def randint(self, a, b):
+        return a + self.below(b - a + 1)
+
+    def choice(self, seq):
+        return seq[self.below(len(seq))]
+
+    def shuffle(self, x):
+        for i in range(len(x) - 1, 0, -1):
+            j = self.below(i + 1)
+            x[i], x[j] = x[j], x[i]
+
+    def expovariate(self, lambd):
+        return -math.log(1.0 - self.random()) / lambd
+
+    def gauss(self, mu=0.0, sigma=1.0):
+        if self._g is not None:
+            z, self._g = self._g, None
+            return mu + z * sigma
+        u1, u2 = 1.0 - self.random(), self.random()
+        r = math.sqrt(-2.0 * math.log(u1))
+        self._g = r * math.sin(2 * math.pi * u2)
+        return mu + r * math.cos(2 * math.pi * u2) * sigma
+
+
 def _lp(x, hz, sr):
     a = 1 - math.exp(-2 * math.pi * hz / sr)
     y, out = 0.0, []
@@ -498,7 +570,7 @@ def _retro(sr, rng, seconds, f0, f1, duty=0.5, vib=0.0, noise=False, punch=0.0, 
 
 
 def retro(sr, rng, kind="coin"):
-    """Chip-style sounds. Pick a seed for a new variation."""
+    """Chip-style sounds: kind coin, laser, jump, hit, explode, powerup, blip, select, hurt or teleport. Pick a seed for a new variation."""
     u = rng.uniform
     if kind == "coin":
         a = u(900, 1300)
@@ -517,7 +589,15 @@ def retro(sr, rng, kind="coin"):
     if kind == "blip":
         a = u(500, 1200)
         return _retro(sr, rng, u(0.05, 0.09), a, a, duty=u(0.25, 0.5))
-    raise ValueError("retro kind must be coin, laser, jump, hit, explode, powerup or blip")
+    if kind == "select":
+        a = u(700, 1100)
+        return _retro(sr, rng, u(0.08, 0.14), a, a, duty=0.5, steps=[a, a * 2 ** (u(5, 7) / 12)])
+    if kind == "hurt":
+        return _retro(sr, rng, u(0.15, 0.3), u(500, 900), u(90, 180), duty=u(0.4, 0.5), vib=u(0.04, 0.1), punch=0.6)
+    if kind == "teleport":
+        a = u(200, 400)
+        return _retro(sr, rng, u(0.4, 0.7), a, a * u(6, 10), duty=0.5, vib=u(0.08, 0.15))
+    raise ValueError("retro kind must be coin, laser, jump, hit, explode, powerup, blip, select, hurt or teleport")
 
 
 def _chirp(sr, rng, size, out, start):
@@ -1698,8 +1778,11 @@ def describe():
     return out
 
 
-def render(name, sr=44100, seed=1, **params):
+def render(name, sr=44100, seed=1, rng_kind="python", **params):
+    """rng_kind "python" (default, every existing take) or "splitmix" (portable, see SplitMix)."""
     if name not in RECIPES:
         raise ValueError("unknown recipe %s; have %s" % (name, ", ".join(sorted(RECIPES))))
-    rng = random.Random("%s:%s" % (name, seed))
+    if rng_kind not in ("python", "splitmix"):
+        raise ValueError("rng must be python or splitmix")
+    rng = random.Random("%s:%s" % (name, seed)) if rng_kind == "python" else SplitMix(seed, "sfxwright", name)
     return RECIPES[name](sr, rng, **params)
