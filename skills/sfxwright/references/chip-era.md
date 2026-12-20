@@ -120,4 +120,23 @@ Per category (procwright `sfx --chip APPLE2`): square sounds keep their duty (fo
 
 Sources: Apple II Reference Manual (1979), speaker soft switch and monitor WAIT/BELL; Jim Sather, Understanding the Apple II (1983), chapter 7; Paul Lutus, Electric Duet (1981).
 
-Next chips in the series: PC speaker, AdLib OPL2, Sound Blaster, Amiga Paula.
+## IBM PC speaker (8253/8254 timer channel 2)
+
+| Part | What it sounds like | Design levers |
+|---|---|---|
+| timer square | a hard, bright beep; one 50 % square | channel 2 in mode 3, f = 1193182 / divisor (16-bit), written to ports 43h/42h; port 61h bits 0-1 switch it on and off |
+| volume | none | sounds start and stop at full level; shape them with pitch and length instead, or use PWM |
+| pitch | fine: under 2 cents of error across the musical range | per-frame divisor changes for slides, vibrato and arpeggios |
+| harmony | one voice | arpeggiate the chord at 50-60 Hz on held notes; the ear fills in the chord |
+| PWM samples | rough 6-bit sound with a faint carrier whine | timer channel 0 interrupts at ~18.6 kHz (PIT / 64) and sets a one-shot high time of 1..63 ticks; noise, speech and fades become possible, the CPU is busy meanwhile |
+
+Synthesis rules that make it sound authentic:
+- Square only and full volume: tones end with a hard cut, not a fade.
+- Noise does not exist in the timer: play it as PWM samples or fake it with fast random divisors.
+- Keep the carrier above hearing (C 128 ticks or fewer, 9.3 kHz up).
+
+Per category (procwright `sfx --chip PCSPK`): square, saw and sine = the timer square, cut when the envelope falls under a quarter; noise sounds = PWM playback of an LFSR scaled by the envelope; jingle = one voice with a 60 Hz chord arpeggio on held notes and a PWM tick on the beats.
+
+Sources: Intel 8253 and 8254 datasheets; IBM PC Technical Reference (1981) and PC AT Technical Reference (1984), timer and port 61h; RealSound-style PWM playback as described in Ralf Brown's port list (ports 40h-43h, 61h).
+
+Next chips in the series: AdLib OPL2, Sound Blaster, Amiga Paula.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.26.0, 2026-12-20
+
+Chip-era series, PC speaker (procwright 0.89.0 has the generator, `sfx --chip PCSPK`).
+
+- references/chip-era.md: the 8253/8254 timer channel 2 square through port 61h, no volume, PWM sample playback as the only fade, the 60 Hz arpeggio trick, authenticity rules, per-category mapping and sources. SKILL.md routes PC speaker requests too.
+
 ## 0.25.0, 2026-12-20
 
 Chip-era series, Apple II speaker (procwright 0.88.0 has the generator, `sfx --chip APPLE2`).
