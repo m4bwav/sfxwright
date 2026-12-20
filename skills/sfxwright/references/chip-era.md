@@ -1,6 +1,6 @@
 # Chip-era synthesis: making a sound the real chip could play
 
-Series (owner, 2026-12-19): one chip at a time, generic sounds only (no game names, characters or ripped samples). procwright owns the seeded generation and the limit checks (`pcg.py sfx --chip NES --preset P`, with `--range N` for breaks and spread, `--mp4` for a clip); this page is the synthesis detail for designing or judging the sound. musicwright-game's references/chiptune.md is the music side.
+Series (owner, 2026-12-19): one chip at a time, generic sounds only (no game names, characters or ripped samples). procwright owns the seeded generation and the limit checks (`pcg.py sfx --chip NES|GB --preset P`, with `--range N` for breaks and spread, `--mp4` for a clip); this page is the synthesis detail for designing or judging the sound. musicwright-game's references/chiptune.md is the music side.
 
 ## NES (Ricoh 2A03, NTSC)
 
@@ -22,4 +22,23 @@ Per category (what procwright's presets do): jump = pulse, rising slide 0.8-1.5 
 
 Sources: NESdev Wiki APU pages (https://www.nesdev.org/wiki/APU , .../APU_Mixer , .../APU_Noise); Blargg, NES APU Sound Hardware Reference (2004), https://www.nesdev.org/apu_ref.txt.
 
-Next chips in the series: Game Boy, SNES SPC700, Genesis YM2612 + SN76489, C64 SID, Apple II speaker, PC speaker, AdLib OPL2, Sound Blaster, Amiga Paula.
+## Game Boy (DMG APU)
+
+| Voice | What it sounds like | Design levers |
+|---|---|---|
+| pulse 1/2 | same four duties as the NES, a little cleaner (linear mix, no nonlinear ducking) | 4-bit volume per frame; pulse 1 has a hardware frequency sweep (the "pew" of a laser or a rising jump without driver work) |
+| wave | whatever 32 x 4-bit samples you put in wave RAM: sine for a soft flute, saw for a buzzy brass, a 25 % square for a hollow bass, two summed sines for an organ | **no volume**, only output level 100/50/25 %/mute, so fades go in 4 steps; one table per sound (rewriting wave RAM mid-note clicks on DMG) |
+| noise | LFSR clocked at 262144 / (r 2^s) Hz, so pitch goes in octave steps (s) with 8 finer divisors (r); 7-bit width = short buzzy, tonal loop | step s up over frames for an explosion that sinks; 7-bit for hits, zaps and robot buzz |
+
+Synthesis rules that make it sound authentic:
+- Frame-rate changes only (the hardware frame is 59.73 Hz; 60 is close enough for design).
+- Saw and sine timbres are real here: use the wave channel instead of faking them with a thin pulse.
+- The wave channel's coarse level steps make fades sound stepped; lean into short, punchy envelopes.
+- Output is a linear sum through a ~28 Hz capacitor high-pass: the mix is louder and boomier than the NES, but the tiny speaker of the handheld cut the bass, so test on headphones and on a phone speaker.
+- Stereo exists (each channel left, right or both via NR51); hard-pan a sound effect away from the music lead for clarity on headphones.
+
+Per category (procwright `sfx --chip GB`): jump/coin/powerup/select/hurt = pulse; laser, blip and teleport with saw or sine source = wave channel; explosion = noise, 15-bit; hit = 7-bit noise burst; jingle = pulse 1 lead (12.5/25/50 %), pulse 2 a third below at 25 %, wave bass from a triangle, sine, organ or 25 % square table, noise tick alternating 15/7-bit.
+
+Sources: Pan Docs, Audio, Audio Registers and Audio details (https://gbdev.io/pandocs/Audio.html , https://gbdev.io/pandocs/Audio_Registers.html , https://gbdev.io/pandocs/Audio_details.html); gbdev wiki, Gameboy sound hardware (https://gbdev.gg8.se/wiki/articles/Gameboy_sound_hardware).
+
+Next chips in the series: SNES SPC700, Genesis YM2612 + SN76489, C64 SID, Apple II speaker, PC speaker, AdLib OPL2, Sound Blaster, Amiga Paula.
