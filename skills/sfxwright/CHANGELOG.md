@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.0, 2026-12-19
+
+Chip-era series, NES first (owner series; procwright 0.80.0 has the generator).
+
+- references/chip-era.md: the 2A03's voices, the frame-rate and period-table rules that make a sound authentic, the nonlinear mixer, a recipe per category (jump, coin, laser, explosion, power-up, hit, menu blip, jingle) and sources. SKILL.md routes chip-limited retro requests there and to procwright `sfx --chip NES`.
+
 ## 0.19.0, 2026-12-19
 
 Cross-pollination with procwright (reason: owner request for synced audio previews and shared seeded checks).
