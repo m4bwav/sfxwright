@@ -35,3 +35,5 @@ Worktrees for shared clones. Kill by PID only. Queue behind a busy GPU and watch
 Run the evergreen-wrapup skill (skip quietly if absent; a failure is reported but never blocks), update HANDOFF.md and the log, then print this same start command with the folder:
 
 `Execute D:/m4bwa/Claude/Projects/Ai/sfxwright/ai-docs/plans/2026-11-06-sfxwright-continue-prompt.md`
+
+Wiki gallery items follow the AGENTS.md rule: a description before each image or player, its command or prompt in a code block after it, wikiwright `check` at 0 errors before pushing the wiki.
