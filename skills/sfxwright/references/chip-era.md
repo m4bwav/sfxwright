@@ -158,4 +158,22 @@ Per category (procwright `sfx --chip OPL2`): square = modulator at 2x the carrie
 
 Sources: Yamaha YM3812 Application Manual and YM3014B datasheet; Ad Lib Programmer's Guide (1987); Jeffrey S. Lee, Programming the AdLib/Sound Blaster FM Music Chips (1992).
 
-Next chips in the series: Sound Blaster, Amiga Paula.
+## Sound Blaster 1.x/2.0 (OPL2 + DSP 8-bit PCM)
+
+| Part | What it sounds like | Design levers |
+|---|---|---|
+| FM | the AdLib's OPL2, same timbres and limits | as above |
+| DSP DAC | one mono 8-bit unsigned PCM stream: gritty, hissy, quantisation noise on quiet tails | sample rate by time constant TC = 256 - 1000000 / rate (DSP 1.xx/2.00 up to about 23 kHz); 8, 11, 15 or 22 kHz are the usual picks |
+| DMA | one transfer up to 64 KB | keep each sample short; long ones need chained transfers |
+| output | fixed low-pass on the card | low rates sound dull and aliased, which is part of the character |
+
+Synthesis rules that make it sound authentic:
+- One PCM voice: a new sample cuts the one playing; mixing two effects means mixing in software first.
+- Music on FM, effects and drums on the DAC: that split is the period sound.
+- Let quiet tails stay grainy: 8-bit has 48 dB of range, do not dither it away.
+
+Per category (procwright `sfx --chip SB`): tonal presets = the OPL2 mapping; explosion, hit and other noise sounds = a seeded digitized noise burst at 8-22 kHz; jingle = FM lead, harmony and bass with PCM kick and snare samples.
+
+Sources: Creative Labs, Sound Blaster Series Hardware Programming Guide (DSP commands, time constant); Creative Labs, Developer Kit for Sound Blaster Series, 2nd ed. (1993); the OPL2 sources above.
+
+Next chip in the series: Amiga Paula.

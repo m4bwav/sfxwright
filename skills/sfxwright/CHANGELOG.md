@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.0, 2026-12-20
+
+Chip-era series, Sound Blaster (procwright 0.91.0 has the generator, `sfx --chip SB`).
+
+- references/chip-era.md: the Sound Blaster 1.x/2.0 DSP (one 8-bit mono PCM stream, time constant, 64 KB DMA) beside its OPL2, authenticity rules, per-category mapping and sources. SKILL.md routes Sound Blaster requests too.
+
 ## 0.27.0, 2026-12-20
 
 Chip-era series, AdLib OPL2 (procwright 0.90.0 has the generator, `sfx --chip OPL2`).
