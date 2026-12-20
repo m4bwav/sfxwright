@@ -57,3 +57,10 @@ Breaking, swinging and thunder, read 2026-12-11 for 0.7.0. Breaking: Warren and 
 - Sources: https://arxiv.org/abs/2611.17644
 - Magnitude: minor
 - Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
+
+### R-20261220-1 · 2026-12-20 · Sound effect synthesis from language-independent mimicry: a case study on explosion sounds
+- Summary: PronounSE learns spectral correspondences between a vocal imitation and a target sound effect, so the output follows the mimicry's nuances. For sfxwright: vocal sketching as a control input.
+- Track: subject
+- Sources: https://doi.org/10.1108/atsip-02-2026-0010
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b3-keepers.json)
