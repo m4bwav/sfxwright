@@ -101,4 +101,23 @@ Per category (procwright `sfx --chip SID`): square sounds = pulse with the duty 
 
 Sources: MOS 6581 SID datasheet; Commodore 64 Programmer's Reference Guide, chapter 4 and appendix O; reSID (https://github.com/libsidplayfp/resid); Codebase64 SID articles (https://codebase64.org/doku.php?id=base:sid_programming).
 
-Next chips in the series: Apple II speaker, PC speaker, AdLib OPL2, Sound Blaster, Amiga Paula.
+## Apple II (1-bit speaker)
+
+| Part | What it sounds like | Design levers |
+|---|---|---|
+| speaker | a raw buzzy click-tone; one bit, no chip | every read of $C030 flips the cone; the 6502 (1020484 Hz) times each edge in a delay loop, a half lasting 13 + 5 n cycles |
+| volume | none in hardware | narrow the high half of the pulse: a 50 % square is loudest, 5 % is a quiet thin buzz; fades are width sweeps |
+| pitch | as fine as the loop: 5 cycles a count | slides and arpeggios by changing the count each step; long counts give low growls |
+| noise | software LFSR | flip on the LFSR bit; step delay sets the colour; skip flips to fade |
+| two voices | duet routines: two counters in one loop, flip when either expires | the XOR of two squares, rough and detuned at high notes; keep the lead low |
+
+Synthesis rules that make it sound authentic:
+- One sound at a time, and the game stops while it plays: keep sounds short (blips under 0.1 s were the norm).
+- Fades by pulse width, never by a smooth amplitude curve.
+- The monitor bell (about 940 Hz, 0.1 s) is the reference beep.
+
+Per category (procwright `sfx --chip APPLE2`): square sounds keep their duty (folded to 50 % or less) and narrow as they fade; saw = 20 % pulse; sine = square; noise = LFSR at four times the pitch; jingle = duet, lead and bass in one loop, a short rest between notes.
+
+Sources: Apple II Reference Manual (1979), speaker soft switch and monitor WAIT/BELL; Jim Sather, Understanding the Apple II (1983), chapter 7; Paul Lutus, Electric Duet (1981).
+
+Next chips in the series: PC speaker, AdLib OPL2, Sound Blaster, Amiga Paula.
