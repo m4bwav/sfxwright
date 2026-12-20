@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.29.0, 2026-12-20
+
+Chip-era series, Amiga Paula, the last chip (procwright 0.92.0 has the generator, `sfx --chip PAULA`).
+
+- references/chip-era.md: Paula's four 8-bit sample channels (period, volume 0..64, hard stereo, word lengths, LED filter), authenticity rules, per-category mapping and sources. SKILL.md routes Amiga requests too.
+
 ## 0.28.0, 2026-12-20
 
 Chip-era series, Sound Blaster (procwright 0.91.0 has the generator, `sfx --chip SB`).

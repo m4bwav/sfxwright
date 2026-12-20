@@ -176,4 +176,23 @@ Per category (procwright `sfx --chip SB`): tonal presets = the OPL2 mapping; exp
 
 Sources: Creative Labs, Sound Blaster Series Hardware Programming Guide (DSP commands, time constant); Creative Labs, Developer Kit for Sound Blaster Series, 2nd ed. (1993); the OPL2 sources above.
 
-Next chip in the series: Amiga Paula.
+## Amiga Paula (OCS/ECS 8364)
+
+| Part | What it sounds like | Design levers |
+|---|---|---|
+| 4 DMA channels | 8-bit signed samples, crunchy and bright; no interpolation, so pitched-up samples alias and pitched-down ones get steppy | rate = 3546895 / period (PAL), period >= 124 (about 28.6 kHz); length in 16-bit words |
+| volume | 0..64 linear per channel, no envelope hardware | the driver writes it each 50 Hz frame, so envelopes step |
+| stereo | hard pan: channels 0 and 3 left, 1 and 2 right | put lead and drums on opposite sides, as trackers did |
+| output | fixed RC low-pass near 4.4 kHz plus the switchable LED filter near 3.3 kHz | LED on = muffled, LED off = the brighter A500 sound |
+
+Synthesis rules that make it sound authentic:
+- Single-cycle tables for tones: short loops (16-64 bytes) give chip-like squares and saws; keep the period legal at the highest note by shortening the loop.
+- One-shots loop a 2-byte silent word at the end; anything else rings on.
+- Four voices total: music and effects share them, so effects steal a channel.
+- Use your own or generated samples; do not lift samples from commercial games.
+
+Per category (procwright `sfx --chip PAULA`): tonal presets = a procedural single cycle (square with duty, saw, sine or seeded additive) with the period re-set each frame; explosion, hit and other noise sounds = a seeded noise one-shot with a sliding period; jingle = the four-channel tracker layout (lead, harmony, bass, kick + noise hat).
+
+Sources: Commodore-Amiga, Amiga Hardware Reference Manual, 3rd ed. (1991), chapter 5 "Audio Hardware"; Commodore A500 schematics (output filters).
+
+That closes the series: NES, Game Boy, SNES, Genesis, C64, Apple II, PC speaker, AdLib, Sound Blaster, Amiga.
