@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.0, 2026-12-20
+
+Chip-era series, Apple II speaker (procwright 0.88.0 has the generator, `sfx --chip APPLE2`).
+
+- references/chip-era.md: the 1-bit $C030 speaker, cycle-counted edges, pulse width as the only volume, software noise, the two-voice duet trick, authenticity rules, per-category mapping and sources. SKILL.md routes Apple II requests too.
+
 ## 0.24.0, 2026-12-20
 
 Chip-era series, C64 SID (procwright 0.86.0 has the generator, `sfx --chip SID`).
