@@ -1,7 +1,7 @@
 # harvestwright: sos-synth-secrets-percussion https://www.soundonsound.com/series/synth-secrets tier - 2026-12-15
 """synth drum: kick pitch falls with the amplitude, snare noise grows with the hit, hats sit above white noise, the cymbal's
 energy climbs then falls, the cowbell's two tones sit 1:1.44 with a two-stage decay, the bell's hum outlasts the strike,
-and --ask sends kit words to it while a bare "kick" stays a melee impact."""
+the timpani's principal leads a near-harmonic series and dies first, and --ask sends kit words to it while a bare "kick" stays a melee impact."""
 import math
 import random
 import sys
@@ -128,6 +128,38 @@ class Metal(unittest.TestCase):
         self.assertGreater(share[1], 2 * share[0])
 
 
+class Timpani(unittest.TestCase):
+    # Reid's kettle drum: principal 1,1 mode with overtones near 1.5, 1.99 and 2.44 x the principal, amplitudes about
+    # 5:4:3:1, the principal dying first; a short ring-modulated strike above it; velocity sets loudness only.
+    def test_principal_and_near_harmonic_overtones(self):
+        x = drum(kind="timpani")
+        e = x[int(0.02 * SR):int(0.25 * SR)]
+        p = {k: power(e, 150 * k) for k in (0.63, 1.0, 1.5, 1.99, 2.44)}
+        self.assertEqual(max(p, key=p.get), 1.0)
+        m = x[int(0.3 * SR):SR]
+        self.assertGreater(min(power(m, 225), power(m, 298.5)), 10 * max(power(m, 187.5), power(m, 262.5)))
+
+    def test_pitch_can_leap_up_as_the_principal_dies(self):
+        x = drum(kind="timpani", hz=120.0)
+        late = x[int(1.6 * SR):int(2.6 * SR)]
+        self.assertGreater(power(late, 180), power(late, 120))
+
+    def test_strike_is_short_and_above_the_principal(self):
+        x = drum(kind="timpani")
+        hp = x
+        for _ in range(4):
+            hp = S._hp(hp, 480, SR)
+
+        def share(a, b):
+            return sum(v * v for v in hp[int(a * SR):int(b * SR)]) / sum(v * v for v in x[int(a * SR):int(b * SR)])
+        self.assertGreater(share(0, 0.04), 5 * share(0.5, 0.8))
+
+    def test_velocity_changes_loudness_not_pitch(self):
+        soft, hard = (drum(kind="timpani", velocity=v) for v in (0.2, 1.0))
+        self.assertAlmostEqual(zc_hz(soft, 0.05, 0.3, lp=180), zc_hz(hard, 0.05, 0.3, lp=180), delta=2)
+        self.assertGreater(max(map(abs, hard)), 1.5 * max(map(abs, soft)))
+
+
 class Contract(unittest.TestCase):
     def test_bad_params_refused(self):
         for kw in ({"kind": "gong"}, {"decay": 0.1}, {"decay": 5}, {"velocity": 1.5}, {"kind": "kick", "hz": 5}, {"kind": "bell", "hz": 9000}):
@@ -145,7 +177,7 @@ class Contract(unittest.TestCase):
         # Before: kick drum went to the melee impact, 808 kick to the sub drop, bell to modal wood, the rest to nothing.
         want = {"kick drum": "kick", "808 kick": "kick", "bass drum": "kick", "snare drum": "snare", "closed hi-hat": "hat",
                 "open hi hat": "openhat", "crash cymbal": "cymbal", "cowbell": "cowbell", "claves": "clave", "floor tom": "tom",
-                "church bell": "bell"}
+                "church bell": "bell", "timpani": "timpani", "kettle drum": "timpani", "timps": "timpani"}
         for words, kind in want.items():
             p = S.ask(words)
             self.assertEqual((p["recipe"], p["params"]["kind"]), ("drum", kind), words)
