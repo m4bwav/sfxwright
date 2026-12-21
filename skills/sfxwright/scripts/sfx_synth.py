@@ -1340,9 +1340,9 @@ def subdrop(sr, rng, seconds=1.2, from_hz=90.0, to_hz=30.0, harmonic=0.25, decay
 
 
 # Drum kit and struck metal, written fresh from notes on Gordon Reid's Synth Secrets percussion parts
-# (Sound on Sound, 2001-2002: bass drum, snare, cymbals, bells, cowbells and claves). No patch is ported.
-DRUMS = ("kick", "tom", "snare", "hat", "openhat", "cymbal", "cowbell", "clave", "bell")
-_DRUM_HZ = {"kick": 55.0, "tom": 110.0, "snare": 180.0, "cowbell": 587.0, "clave": 2500.0, "bell": 440.0}
+# (Sound on Sound, 2001-2002: timpani, bass drum, snare, cymbals, bells, cowbells and claves). No patch is ported.
+DRUMS = ("kick", "tom", "snare", "hat", "openhat", "cymbal", "cowbell", "clave", "bell", "timpani")
+_DRUM_HZ = {"kick": 55.0, "tom": 110.0, "snare": 180.0, "cowbell": 587.0, "clave": 2500.0, "bell": 440.0, "timpani": 150.0}
 
 
 def _decaying(n, sr, tau):
@@ -1387,7 +1387,7 @@ def _square(n, sr, hz):
 
 
 def drum(sr, rng, kind="kick", hz=None, decay=1.0, velocity=0.7):
-    """Drum kit and struck metal from analogue-synth recipes: kick, tom, snare, hat, openhat, cymbal, cowbell, clave, bell.
+    """Drum kit and struck metal from analogue-synth recipes: kick, tom, snare, hat, openhat, cymbal, cowbell, clave, bell, timpani.
 
     kick and tom: a near-sine whose pitch falls with the amplitude (tension grows with the square of the
     displacement), a short mid-frequency FM cluster and a beater click. snare: two shell tones at hz and 1.83 x hz
@@ -1395,8 +1395,10 @@ def drum(sr, rng, kind="kick", hz=None, decay=1.0, velocity=0.7):
     pairs through high-pass filters; the cymbal's energy climbs the spectrum for 0.2 s before it decays. cowbell: two
     tones 1:1.44 through a band-pass at 2.64 kHz with a sharp first decay and a slower tail. clave: a pinged
     resonance. bell: stretched partials over an implied pitch hz, near-twin pairs that beat, a short atonal
-    strike and a hum an octave below that outlasts the rest. hz is the pitch (kick 55, tom 110, snare 180,
-    cowbell 587, clave 2500, bell 440; ignored by the metal kinds); decay scales every time; velocity 0-1.
+    strike and a hum an octave below that outlasts the rest. timpani: sines at 1, 1.5, 1.99 and 2.44 x hz with the
+    principal dying first, a 0.63 x hz mode that dies fast, and a ring-modulated strike high-passed above hz; velocity
+    sets only the level. hz is the pitch (kick 55, tom 110, snare 180, cowbell 587, clave 2500, bell 440, timpani 150;
+    ignored by the metal kinds); decay scales every time; velocity 0-1.
     """
     if kind not in DRUMS:
         raise ValueError("kind must be one of " + ", ".join(DRUMS))
@@ -1474,6 +1476,49 @@ def drum(sr, rng, kind="kick", hz=None, decay=1.0, velocity=0.7):
         w = max(1, min(int((1.2 - v) * 0.0008 * sr), int(0.5 * sr / hz)))
         exc = [math.sin(math.pi * (i + 0.5) / w) ** 2 for i in range(w)] + [0.0] * (n - w)
         return _finish(_resonator(exc, hz, 0.06 * decay, sr), sr, fade_ms=5, attack_ms=0.1)
+    if kind == "timpani":
+        # the kettle's air pulls the radial modes onto a near-harmonic series over the principal (the 1,1 mode);
+        # the principal dies first, so the end of a long note can sound a fifth or an octave higher
+        taus = [1.5 * decay * r for r in (0.45, 0.73, 0.91, 0.84)]
+        n = int((5 * max(taus) + 0.05) * sr)
+        out = [0.0] * n
+        for r, a, tau in zip((1.0, 1.5, 1.99, 2.44), (1.0, 0.8, 0.6, 0.2), taus):
+            if hz * r >= sr * 0.45:
+                break
+            w, k = 2 * math.pi * hz * r / sr, math.exp(-1 / (tau * sr))
+            g = a
+            for i in range(n):
+                out[i] += g * math.sin(w * i)
+                g *= k
+        w, g, k = 2 * math.pi * hz * 0.63 / sr, 0.3, math.exp(-1 / (0.06 * decay * sr))
+        for i in range(int(0.5 * decay * sr)):  # the 0,1 mode under the principal: circular, so it radiates and dies fast
+            out[i] += g * math.sin(w * i)
+            g *= k
+        # the strike: dense enharmonic partials from two sawtooths multiplied (ring modulation), high-passed so
+        # almost nothing sits below the principal, gone in tens of ms
+        m = int(0.3 * sr)
+        saws = []
+        for f in (hz * 2.9, hz * 2.523):  # 100 : 87, placed above the series so the cluster sits over it
+            s, ph = [0.0] * m, 2 * math.pi * rng.random()
+            k = 1
+            while f * k < min(2500.0, sr * 0.11):  # summed harmonics, the product under 5 kHz, so no edge clicks
+                w = 2 * math.pi * f * k / sr
+                for i in range(m):
+                    s[i] += math.sin(w * i + k * ph) / k
+                k += 1
+            saws.append(s)
+        ring = [a * b for a, b in zip(*saws)]
+        for _ in range(3):
+            ring = _hp(ring, 1.2 * hz, sr)
+        ring = _lp(_lp(ring, 3000.0, sr), 3000.0, sr)  # where both saws jump together the product spikes; round it off
+        top = max(abs(a) for a in ring) or 1.0
+        for i in range(m):
+            out[i] += 2.5 * ring[i] / top * math.exp(-i / (0.035 * sr))
+        top = max(abs(a) for a in out)
+        end = next(i for i in range(n - 1, -1, -1) if abs(out[i]) > 0.0063 * top)
+        out = out[:end + int(0.01 * sr)]  # stop near -44 dB; a 0.4 s fade takes it to zero
+        # the cavity holds the pitch, so a harder hit is only louder (velocity sets the level, not the timbre)
+        return _finish(out, sr, peak=0.7 * (0.25 + 0.75 * v), fade_ms=400, attack_ms=1.0)
     # bell: three phases, an atonal strike, a stretched near-harmonic body that warbles, a hum that lingers
     n = int(5.3 * decay * sr)
     out = [0.0] * n
@@ -1699,10 +1744,12 @@ ASK_RULES = [
       "length": {"knife": 0.25, "dagger": 0.3, "bat": 0.85, "club": 1.1, "golf": 1.1, "staff": 1.6, "pole": 1.8},
       "speed": {"fast": 40.0, "hard": 40.0, "slow": 15.0, "lazy": 12.0}}),
     ("drum", {"drum", "drums", "kickdrum", "snare", "snares", "hihat", "openhat", "cymbal", "cymbals", "tom", "toms",
-              "cowbell", "clave", "claves", "bell", "bells", "churchbell", "handbell"}, {},
+              "cowbell", "clave", "claves", "bell", "bells", "churchbell", "handbell", "timpani", "timpano", "timp", "timps",
+              "kettledrum"}, {},
      {"kind": {"kickdrum": "kick", "snare": "snare", "snares": "snare", "hihat": "hat", "openhat": "openhat", "cymbal": "cymbal",
                "cymbals": "cymbal", "tom": "tom", "toms": "tom", "cowbell": "cowbell", "clave": "clave", "claves": "clave",
-               "bell": "bell", "bells": "bell", "churchbell": "bell", "handbell": "bell"},
+               "bell": "bell", "bells": "bell", "churchbell": "bell", "handbell": "bell", "timpani": "timpani",
+               "timpano": "timpani", "timp": "timpani", "timps": "timpani", "kettledrum": "timpani"},
       "hz": {"churchbell": 220.0, "handbell": 880.0, "floor": 80.0}}),
     ("cloth", {"cloth", "clothes", "clothing", "fabric", "rustle", "rustles", "rustling", "jacket", "coat", "sleeve", "garment"}, {},
      {"weight": {"silk": 0.1, "light": 0.2, "shirt": 0.3, "denim": 0.7, "jacket": 0.7, "coat": 0.8, "leather": 0.9, "heavy": 0.9},
@@ -1729,6 +1776,7 @@ def ask(words):
     low = re.sub(r"\bspool(ing)?[\s-]*(up|down)\b", r"spool\2", low)
     low = re.sub(r"\bdown[\s-]*(lifter|sweep)s?\b", r"down\1", low)
     low = re.sub(r"\b(kick|bass)[\s-]*drums?\b|\b808[\s-]*kicks?\b", "kickdrum", low)
+    low = re.sub(r"\bkettle[\s-]*drums?\b", "kettledrum", low)
     low = re.sub(r"\bhi[\s-]*hats?\b", "hihat", low)
     low = re.sub(r"\bopen(ed)?[\s-]*hihat\b", "openhat", low)
     low = re.sub(r"\b(church|hand)[\s-]*bells?\b", r"\1bell", low)
