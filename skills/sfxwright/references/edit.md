@@ -8,7 +8,7 @@
 | A space on a dry sound | `edit --op convolve --ir room.wav --value 0.3` (wet/dry mix; the wet is matched to the dry RMS, `--wet-db -6` to sit it lower) | Know the impulse's licence. The input is padded by the impulse length so the tail is not cut |
 | A space with no licence question | `synth ir --out room.wav --param seconds=1.2`, then convolve with it | Synthetic: noise under a power-law decay (`decay`, default 2.2), cutoff falling from `bright` to `dark` |
 | Analog warmth, rounder peaks | `edit --op softclip --value 6` (tanh at that drive in dB, peak kept) | Linear when quiet; more drive flattens the envelope (Csound Book ch. 29-30) |
-| Tame peaks on a mix or bed | `edit --op compress --value -6 --ratio 6` | Squeezes everything over the threshold; not for one-shots, which `finish` only levels |
+| Tame peaks on a mix or bed | `edit --op compress --value -6 --ratio 6 [--knee 6] [--makeup 3]` | Squeezes everything over the threshold; not for one-shots, which `finish` only levels. Release time does not depend on how deep it cut (Reiss and McPherson ch. 6) |
 | Clean ends | `edit --op tidy` | Removes DC, trims, fades to zero |
 | Rumble or hum under a one-shot | `edit --op highpass --hz 200 --stages 2` (12 dB per octave per stage) | Thins a sound whose body sits low; on a hit, try 80 to 120 Hz |
 | A harsh tap, or a top end to tame | `edit --op bell --hz 4500 --value -3` (`--q 1`; higher is narrower), or `lowpass --hz` | A vendor guide's UI starting points: cut under 200 Hz, ease 3 to 6 kHz. Not yet heard in a blind listen |

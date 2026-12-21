@@ -62,7 +62,7 @@ import sfx_patch as PT  # noqa: E402
 import sfx_daw as DAW  # noqa: E402
 import sfx_fit as FIT  # noqa: E402
 
-VERSION = "0.29.0"
+VERSION = "0.30.0"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")
@@ -1302,17 +1302,30 @@ def eq(au, kind, hz, q=0.7071, gain_db=0.0, stages=1):
     return A.Audio(au.sr, out)
 
 
-def compress(au, thresh_db=-6.0, ratio=6.0, attack_ms=5.0, release_ms=120.0):
-    """Master bus compressor: a peak follower across all channels, gain cut above the threshold by the ratio. No make-up gain."""
+def gain_computer(x_db, thresh_db, ratio, knee_db=0.0):
+    """Static curve: dB of gain reduction (>= 0) for an input level in dB; a soft knee of knee_db spreads the bend
+    over thresh +- knee/2 with a quadratic, so the curve has no kink at the threshold."""
+    over = x_db - thresh_db
+    slope = 1 - 1 / ratio
+    if knee_db > 0 and abs(over) <= knee_db / 2:
+        return slope * (over + knee_db / 2) ** 2 / (2 * knee_db)
+    return slope * over if over > 0 else 0.0
+
+
+def compress(au, thresh_db=-6.0, ratio=6.0, attack_ms=5.0, release_ms=120.0, knee_db=0.0, makeup_db=0.0):
+    """Master bus compressor, log-domain feed-forward: the peak across channels goes to dB, the gain computer gives
+    the reduction, and the reduction itself is smoothed (attack while it grows, release while it shrinks). Smoothing
+    the reduction rather than the linear level makes release time the same however hard it compressed and removes
+    the attack lag of a level follower placed before the threshold (Reiss and McPherson, Audio Effects ch. 6)."""
     ka = math.exp(-1000.0 / (attack_ms * au.sr))
     kr = math.exp(-1000.0 / (release_ms * au.sr))
-    env, gains = 0.0, []
+    gr, gains = 0.0, []
     for i in range(au.n):
         v = max(abs(c[i]) for c in au.channels)
-        k = ka if v > env else kr
-        env = k * env + (1 - k) * v
-        over = 20 * math.log10(env) - thresh_db if env > 1e-9 else -1.0
-        gains.append(A.undb(-over * (1 - 1 / ratio)) if over > 0 else 1.0)
+        target = gain_computer(20 * math.log10(v), thresh_db, ratio, knee_db) if v > 1e-9 else 0.0
+        k = ka if target > gr else kr
+        gr = k * gr + (1 - k) * target
+        gains.append(A.undb(makeup_db - gr))
     return A.Audio(au.sr, [[s * g for s, g in zip(c, gains)] for c in au.channels])
 
 
@@ -1393,8 +1406,8 @@ def cmd_edit(a):
         elif a.op == "compress":
             if a.ratio < 1:
                 raise Fail("--ratio is 1 or more")
-            au = compress(au, a.value if a.value is not None else -6.0, a.ratio)
-            step["ratio"] = a.ratio
+            au = compress(au, a.value if a.value is not None else -6.0, a.ratio, knee_db=a.knee, makeup_db=a.makeup)
+            step.update(ratio=a.ratio, knee=a.knee, makeup=a.makeup)
         elif a.op == "softclip":
             # Linear near zero, rounder above: tanh at --value dB of drive, scaled back to the input peak (Boulanger ed., Csound Book ch. 29-30).
             g = A.undb(a.value if a.value is not None else 6.0)
@@ -1836,6 +1849,22 @@ def room_tail(send, sr, rt60, n, width=0.7, cross_hz=1000.0):
     return [m + width * s for m, s in zip(mid, side)], [m - width * s for m, s in zip(mid, side)]
 
 
+SOUND_MPS = 343.0
+
+
+def _hermite(x, p):
+    """x at fractional index p by 4-point cubic Hermite interpolation; 0 outside the signal."""
+    k = math.floor(p)
+    if k < 0 or k >= len(x) - 1:
+        return 0.0
+    f = p - k
+    xm, x0, x1 = x[k - 1] if k > 0 else x[k], x[k], x[k + 1]
+    x2 = x[k + 2] if k + 2 < len(x) else x1
+    c1, c2 = 0.5 * (x1 - xm), xm - 2.5 * x0 + 2 * x1 - 0.5 * x2
+    c3 = 0.5 * (x2 - xm) + 1.5 * (x0 - x1)
+    return ((c3 * f + c2) * f + c1) * f + x0
+
+
 def _keys_at(keys, t):
     if t <= keys[0][0]:
         return keys[0][1:]
@@ -1888,6 +1917,8 @@ def load_scene(path):
 def cmd_scene(a):
     """Render a scene plan to stereo: per source keyframe interpolation (10 ms steps, ramped per sample), equal-power pan,
     1/d gain, a distance low-pass and a reverb send that does not fall with distance, so far sources read as far.
+    "doppler": true (per source or for the plan) adds propagation delay, dist / 343 m/s, read with cubic
+    interpolation, so a moving source changes pitch by c/(c-v) coming and c/(c+v) going (Reiss and McPherson ch. 10).
     Idea after AMBIT (arXiv:2610.34415): a structured plan rendered by code; the model itself is not used. Written fresh."""
     plan = load_scene(a.plan)
     root = Path(a.plan).resolve().parent
@@ -1917,7 +1948,10 @@ def cmd_scene(a):
         if i1 > i0:
             g0 = A.undb(s.get("gain_db", 0.0))
             gs = A.undb(s.get("send_db", -12.0)) if rt60 else 0.0
-            steps = [scene_params(*_keys_at(s["keys"], (i0 + j * B) / sr), sr) for j in range((i1 - i0) // B + 2)]
+            keyed = [_keys_at(s["keys"], (i0 + j * B) / sr) for j in range((i1 - i0) // B + 2)]
+            steps = [scene_params(*k, sr) for k in keyed]
+            dop = s.get("doppler", plan.get("doppler", False))
+            dists = [k[2] for k in keyed]
             fl = max(1, int(0.01 * sr))
             lp = 0.0
             for i in range(i0, i1):
@@ -1925,7 +1959,12 @@ def cmd_scene(a):
                 u, w = steps[j], steps[j + 1]
                 fr /= B
                 gl, gr, gd, ca = (p + (q - p) * fr for p, q in zip(u, w))
-                lp += ca * (x[i - i0] - lp)
+                if dop:  # read what left the source dist/c seconds ago: moving sources shift pitch and arrive late
+                    dd = dists[j] + (dists[j + 1] - dists[j]) * fr
+                    xv = _hermite(x, i - i0 - dd * sr / SOUND_MPS)
+                else:
+                    xv = x[i - i0]
+                lp += ca * (xv - lp)
                 v = lp * g0 * min(1.0, (i - i0) / fl, (i1 - 1 - i) / fl)
                 dl, dr = v * gd * gl, v * gd * gr
                 L[i] += dl
@@ -2625,6 +2664,8 @@ def build_parser():
     c.add_argument("--q", type=float, help="filter Q (default 0.707 for pass filters, 1 for bell; higher is narrower)")
     c.add_argument("--stages", type=int, default=1, help="highpass, lowpass: filters in series, 12 dB per octave each (1 to 4)")
     c.add_argument("--ratio", type=float, default=6.0, help="compress: ratio above --value dB (default -6)")
+    c.add_argument("--knee", type=float, default=0.0, help="compress: soft knee width in dB (0 = hard knee)")
+    c.add_argument("--makeup", type=float, default=0.0, help="compress: make-up gain in dB after compression")
     c.add_argument("--value", type=float)
     c.add_argument("--start", type=float)
     c.add_argument("--end", type=float)
