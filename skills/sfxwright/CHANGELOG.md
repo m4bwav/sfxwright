@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.30.0, 2026-12-20
+
+From Reiss and McPherson, *Audio Effects: Theory, Implementation and Application* (CRC Press, 2015), chapters 6 and 10. Read against the earlier sound book round (Zolzer's *DAFX*, Pirkle) to build only what that round did not cover.
+
+- `edit --op compress` is now a log-domain feed-forward compressor: the peak level goes to dB, a gain computer gives the reduction, and the reduction is smoothed (attack while it grows, release while it shrinks). New `--knee` (soft knee width, dB) and `--makeup` (dB). Because: the old design followed the linear level before the threshold test, so its release depended on how hard it had cut. Measured on a burst then near-silence (8 kHz, 100 ms release): 351 samples to recover after a shallow cut and 1051 after a deep one; now both within 10% of 800. Tests in `tests/test_sfx.py`. Default settings change the sound of older `compress` steps a little (faster recovery from deep cuts).
+- `scene`: `"doppler": true` (per source or plan) reads each source dist/343 s in the past with cubic Hermite interpolation, so a moving source shifts pitch and a far one arrives late. Tested at 20 m/s on a 500 Hz tone: within 1% of c/(c-v) and c/(c+v); a still source at 34.3 m starts 0.1 s late. Off by default.
+- Not built from the book: image-source early reflections for `scene` (a larger change; left for a later round), dynamic EQ and de-esser (musicwright text). Already covered by the earlier round: gate hold, gating before compression, the echo threshold, oversampling before drive (in edit.md; `softclip` still runs without it, recorded as a gap).
+
 ## 0.29.0, 2026-12-20
 
 Chip-era series, Amiga Paula, the last chip (procwright 0.92.0 has the generator, `sfx --chip PAULA`).

@@ -641,6 +641,29 @@ class ReverbAndCompress(Base):
         self.assertLess(max(abs(v) for v in out[22050:44100]), 0.7)
         self.assertAlmostEqual(max(abs(v) for v in out[-22050:]), 0.1, delta=0.005)
 
+    def test_compress_release_time_does_not_depend_on_depth(self):
+        # Reiss and McPherson ch. 6: smoothing the gain reduction in dB makes release independent of how hard it cut.
+        sr = 8000
+        def release_samples(level):
+            burst = [level * (1 if i % 2 else -1) for i in range(sr // 2)]
+            out = sfx.compress(A.Audio(sr, [burst + [1e-3] * sr]), -20.0, 10.0, 1.0, 100.0).channels[0]
+            gr = [-20 * math.log10(abs(v) / 1e-3) for v in out[sr // 2:]]
+            return next(i for i, g in enumerate(gr) if g < gr[0] / math.e)
+        shallow, deep = release_samples(A.undb(-14)), release_samples(A.undb(-2))
+        self.assertAlmostEqual(shallow / deep, 1.0, delta=0.1)
+        self.assertAlmostEqual(deep, 0.1 * sr, delta=0.01 * sr)
+
+    def test_compress_soft_knee_and_makeup(self):
+        self.assertEqual(sfx.gain_computer(-30, -20, 4, 0), 0.0)
+        self.assertAlmostEqual(sfx.gain_computer(-10, -20, 4, 0), 7.5)
+        # soft knee: reduction starts below the threshold, is continuous at its edges, matches the hard curve outside
+        self.assertGreater(sfx.gain_computer(-20, -20, 4, 10), 0.0)
+        self.assertAlmostEqual(sfx.gain_computer(-25, -20, 4, 10), 0.0)
+        self.assertAlmostEqual(sfx.gain_computer(-15, -20, 4, 10), 3.75)
+        quiet = [0.01] * 100
+        out = sfx.compress(A.Audio(8000, [quiet]), -6.0, 4.0, makeup_db=6.0).channels[0]
+        self.assertAlmostEqual(out[-1], 0.01 * A.undb(6.0), places=6)
+
     @unittest.skipUnless(A.ffmpeg(), "needs ffmpeg")
     def test_convolve_wet_level_matches_dry(self):
         f = self.d / "dry.wav"
@@ -837,6 +860,26 @@ class Scene(Base):
         self.tone()
         keys = [[0, 90, 0, 1], [2, 0, 0, 2], [4, -90, 0, 4]]
         return self.render({"duration": 4, "room": room, "sources": [{"file": "tone.wav", "keys": keys}]}, room)
+
+    def test_doppler_shift_and_delay(self):
+        # Reiss and McPherson ch. 10: a source at radial speed v is heard at f c/(c-v) coming, f c/(c+v) going.
+        self.tone(hz=500.0, sec=4.0)
+        v = 20.0
+        def hz(sig):
+            z = [i for i in range(1, len(sig)) if sig[i - 1] < 0 <= sig[i]]
+            return (len(z) - 1) * self.SR / (z[-1] - z[0])
+        for keys, want in (([[0, 0, 0, 1 + 4 * v], [4, 0, 0, 1]], 500 * 343 / (343 - v)),
+                           ([[0, 0, 0, 1], [4, 0, 0, 1 + 4 * v]], 500 * 343 / (343 + v))):
+            self.render({"duration": 4, "room": "outdoor", "doppler": True,
+                         "sources": [{"file": "tone.wav", "keys": keys}]}, "dop")
+            mid = A.read_audio(self.d / "dop.wav").channels[0][self.SR:3 * self.SR]
+            self.assertAlmostEqual(hz(mid) / want, 1.0, delta=0.01)
+        # a still source 34.3 m away starts 0.1 s late; without doppler it starts at once
+        self.render({"duration": 1, "room": "outdoor", "doppler": True,
+                     "sources": [{"file": "tone.wav", "keys": [[0, 0, 0, 34.3]]}]}, "late")
+        late = A.read_audio(self.d / "late.wav").channels[0]
+        first = next(i for i, s in enumerate(late) if abs(s) > 1e-4)
+        self.assertAlmostEqual(first / self.SR, 0.1, delta=0.005)
 
     def test_flyby_lr_falls_steadily(self):
         for room in ("outdoor", "moderate"):
