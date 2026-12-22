@@ -89,7 +89,7 @@ def scaffold(kind, cwd):
 
 def run_claude(prompt, cwd, plugin, model, turns, timeout):
     # The prompt goes over stdin: on Windows `claude` is a .cmd, and cmd.exe cuts an argument at a newline or parenthesis.
-    cmd = [shutil.which("claude"), "-p", "--output-format", "stream-json", "--verbose", "--model", model, "--max-turns", str(turns), "--setting-sources", "project", "--allowedTools", "Read,Glob,Grep,Skill,Bash,Write,Edit"]
+    cmd = [shutil.which("claude"), "-p", "--output-format", "stream-json", "--verbose", "--model", model, "--max-turns", str(turns), "--setting-sources", "", "--allowedTools", "Read,Glob,Grep,Skill,Bash,Write,Edit"]
     if plugin:
         cmd += ["--plugin-dir", str(REPO)]
     try:
