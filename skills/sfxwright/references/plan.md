@@ -69,6 +69,17 @@ For a stereo trailer or cinematic pass (a fly-by, an approach, a door across the
 
 Build from a quiet bed plus sparse events per location, not one long take. Practitioner advice, not a measurement.
 
+Give each kind of event its own rate instead of placing hits by hand or at an even gap: many horns, few garbage trucks. In a scene plan, `events` does it (a Poisson process per category: random gaps, a fresh file, bearing, distance and level each time, no file twice in a row):
+
+```json
+{"duration": 60, "room": "outdoor", "seed": 3,
+ "sources": [{"file": "street-bed.wav", "loop": true, "gain_db": -18}],
+ "events": [{"name": "horn", "files": ["horn1.wav", "horn2.wav", "horn3.wav"], "rate_per_min": 6, "dist": [8, 40]},
+            {"name": "truck", "files": ["truck.wav"], "rate_per_min": 0.5, "min_gap_s": 20, "dist": [15, 30]}]}
+```
+
+`az`, `el`, `dist` and `gain_db` take a number or `[low, high]`; `active: [from, to]` limits a category to part of the scene. `min_gap_s` is added between hits, so it lowers the real rate; the report gives that as `rate_with_gap`. The report lists each category's count and times. A hit near the end is cut with the scene, so render a few seconds more than you need or end `active` early. A short scene can draw zero hits of a rare kind: change `seed`, or place that one under `sources`. In a game, hand the engine the same rates rather than the rendered file.
+
 On picture, ambience carries scene grammar (Holman, *Sound for Film and Television*, 3rd ed., p. 162-165): hold a location's ambience steady across a picture cut to say same place, change it at the cut to say new scene, and a deliberate drop at a cut can tell story even where physics would keep the level. Kept low under dialogue, it masks presence jumps between shots. Give ambience the lows and foley the highs so they do not mask each other, and keep quiet and loud effects on separate tracks. To cross a scene change, a prelap (J-cut) brings the next scene's sound in early and adds energy, a postlap (L-cut) carries the old scene over; even a straight cut is a very short crossfade so it does not click.
 
 Keep single placeable elements (one cricket, a distant dog) in files of their own, apart from the bed of the same sound, so the mix can move them separately; a mixer on *Salt* put single crickets on the front channels and the cricket bed on the rest (Yewdall, *Practical Art of Motion Picture Sound*, 4th ed., p. 506).
