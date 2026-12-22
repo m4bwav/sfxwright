@@ -21,6 +21,8 @@ Spot against locked picture: `at_s`, `sync_point_s` (the moment inside the file 
 
 Sound and picture fuse at a sync point almost whatever the sound is, so for a tight hit judge timing and isolation before a literal match: one clear sound per visible action binds, and a louder one binds harder. Choose how much material detail each sound carries (friction, grit, unevenness): more makes the scene tangible, less makes it abstract, and either can be right. A loud event in a real room also changes colour, rings the room and rattles nearby things; a big boom with none of that reads clean and detached. Check the cut by watching it silent, listening without picture, then both, and list what you hear but do not see and see but do not hear. Chion, *Audio-Vision* (2019 ed., ch. 3, 5, 9): theory argued from film examples, untested on generated sound.
 
+When a sound starts and stops is your decision, not the picture's. An off-screen sound, a start before its source appears and a carry over the cut cannot be read from the image, so a video-to-sound model misses them. Write those times in the plan and generate one stem at a time (background, crowd, hard effects, foley). In one test on film material, stems made separately and summed came closer to the real mixes than a track made in one go (StemCue, arXiv:2612.17710; its model is not public).
+
 ## From a description
 
 Write the list anyway, even for three sounds, so the files have a home.
@@ -63,6 +65,7 @@ For a stereo trailer or cinematic pass (a fly-by, an approach, a door across the
 - Per source: equal-power pan, gain 1/d past 1 m (4 m is 12 dB under 1 m), an air low-pass from 20 kHz at 1 m to 6 kHz at 50 m, and a reverb send that does not fall with distance, so far reads as far.
 - `"doppler": true` (per source, or for the whole plan) adds propagation delay, distance over 343 m/s. A source sounds late at distance (34 m is 0.1 s), and one moving at radial speed v shifts pitch by c/(c-v) coming and c/(c+v) going, within 1% in the tests (Reiss and McPherson, *Audio Effects*, ch. 10). It is off by default, so older plans render as before. Use it for pass-bys built from a steady loop; a recorded pass-by already has its Doppler.
 - The reverb return is one mono tail plus an all-pass side signal above 1 kHz, so L and R carry the same energy per band. Separate noise tails per channel pull a centred tone sideways. A steady tone above 1 kHz can still sit up to about 2 dB off centre from interference with the direct sound; that is a room effect, not a bug.
+- One place, one room: use the same `room` for every shot in a place and change it only when the scene moves. Makers of video sound models rarely do. A system that generates each source dry and gives every place its own room response matched the sound of two shots in the same place in 75 % of the clips, against 42 to 59 % for the others, and eleven listeners preferred it (3.5 of 5 against 2.9; RoomSFX, arXiv:2612.09564).
 - The report gives L/R dB (above 0 is left) and level per 0.5 s for the mix and per source, and `trim_db` when the mix was pulled under -1 dBFS peak. Check that a fly-by's L/R falls steadily before listening.
 
 ## Ambience

@@ -60,10 +60,13 @@ DECOYS = ["Write a battle theme with a choir for my game.", "Clone this narrator
 
 def cases():
     out = [{"id": "trigger-%d" % (i + 1), "kind": "trigger", "prompt": p, "expectations": ["the sfxwright skill is invoked"], "runs": 2} for i, p in enumerate(TRIGGERS)]
-    out += [{"id": "decoy-%d" % (i + 1), "kind": "decoy", "prompt": p, "expectations": ["sfxwright is not invoked"], "runs": 2} for i, p in enumerate(DECOYS)]
+    out += [{"id": "decoy-%d" % (i + 1), "kind": "decoy", "prompt": p, "expectations": ["sfxwright is not invoked"], "runs": 2, "decoy": True} for i, p in enumerate(DECOYS)]
     for cid, fix, prompt, ev, exp, route in ACTION:
         out.append({"id": cid, "kind": "action", "prompt": prompt, "fixture": fix, "evidence": {"all": ev}, "expectations": exp, "route": route, "runs": 2,
                     "max_turns": 40, "allowed_tools": ["Read", "Glob", "Grep", "Skill", "Bash", "Write", "Edit"]})
+    for c in out:
+        if c["id"] == "no-comfy":  # kept out of tuning (evergreen TESTING.md section 5)
+            c["holdout"] = True
     return out
 
 

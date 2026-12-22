@@ -153,7 +153,7 @@ From Yewdall, *Practical Art of Motion Picture Sound*, 4th ed. (p. 351, 489): de
 
 ## On picture
 
-The Mentos pilot's layered mix beat the film's own generated sound in one blind listen on one shot, though the listener called it artificial. Layering over picture is worth trying; expect to replace takes before it convinces. Set each sound's level with `add --gain`, which `place` applies.
+On a pilot film shot, a layered mix beat the film's own generated sound in one blind listen on one shot, though the listener called it artificial. Layering over picture is worth trying; expect to replace takes before it convinces. Set each sound's level with `add --gain`, which `place` applies.
 
 ## Variation sets
 

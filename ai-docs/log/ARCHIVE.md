@@ -3,17 +3,17 @@
 ## 2026-11-06, session 1
 Built and merged the ai-sfx beat (everscout PR 165; unreleased). First scan: 281 items over 45 days, triaged by title keyword, 5 threads read, 4 notes. Wrote the models and craft surveys (through two research agents) and `books/sfx-wanted-books.md`. Decided on an own plugin. Nothing built, rendered or installed.
 
-Distilled 23 books Mark supplied into `books/plugin-learnings/sfx/` (five reading agents, selective reading). Not yet applied.
+Distilled 23 books on sound into notes (selective reading). Not yet applied.
 
 ## 2026-11-06, session 2
 
-Reddit threads read (survey section), no ranking change. Built sfx.py, sfx_audio.py, sfx_synth.py, skill, references, tests, evals. API prompt ran on PC Medium and Mac Small SFX. Bake-off rendered, 36 takes on each of Medium, Small SFX and Small SFX base; blind page built, unheard. Boundary test rendered, measured, unheard. Calibrated with planted faults, numbers in thresholds.md. Evals: all pass after three reruns, about $14 in all; baselines are not a fair comparison because graders look for sfx.py. Public repo, banner, social preview set through the browser. First wiki page saved through the browser; 12 pages by wikiwright. Integration PRs: 11 merged, threewright open, madnesswright skipped. Lab audio and host notes live in Ai/sfxwright-lab, outside this repo.
+Reddit threads read (survey section), no ranking change. Built sfx.py, sfx_audio.py, sfx_synth.py, skill, references, tests, evals. The API prompt ran on both hosts (Medium and Small SFX). Bake-off rendered, 36 takes on each of Medium, Small SFX and Small SFX base; blind page built, unheard. Boundary test rendered, measured, unheard. Calibrated with planted faults, numbers in thresholds.md. Evals: all pass after three reruns, about $14 in all; baselines are not a fair comparison because graders look for sfx.py. Public repo, banner, social preview set through the browser. First wiki page saved through the browser; 12 pages by wikiwright. Integration PRs: 11 merged, threewright open, madnesswright skipped. Lab audio and host notes live in the lab workspace, outside this repo.
 
-Bake-off read and unblinded after Mark confirmed the fast answers were his: Medium 10, procedural 2 (laser, fire), Small SFX 0. Note 10 of 12 matched the guess because the guess was Medium nearly everywhere. Routes changed, gen prefers Medium, 0.1.1.
+Bake-off read and unblinded after the listener confirmed the fast answers: Medium 10, procedural 2 (laser, fire), Small SFX 0. Note 10 of 12 matched the guess because the guess was Medium nearly everywhere. Routes changed, gen prefers Medium, 0.1.1.
 
 ## 2026-11-06, session 3
 
-Blind boundary page built and pilot run on Mentos s6: 20 Medium takes, two synth layers, spotted from frames (tank splits at 11.0 s), two mixes over the film's own audio, no one has heard them. `ship` on the pilot says CHECK (Stability licence), not commercial. Added tone, tone-match and pop. Pilot found two bugs, both fixed: bed anchoring in place, and a 6 s probe that lost a render on a busy host. Ten plugins released with their notes (results in sfxwright-lab/integration-2026-11-06.md); grindwright's sound lane now opens with either plugin; pixelwright's real changelog fault was a UTC date label; everscout 0.12.4 ships the beat and the thread flag fix. 0.1.2.
+Blind boundary page built and pilot run on one film shot: 20 Medium takes, two synth layers, spotted from frames (tank splits at 11.0 s), two mixes over the film's own audio, no one has heard them. `ship` on the pilot says CHECK (Stability licence), not commercial. Added tone, tone-match and pop. Pilot found two bugs, both fixed: bed anchoring in place, and a 6 s probe that lost a render on a busy host. Ten plugins released with their notes (results in the lab workspace); grindwright's sound lane now opens with either plugin; pixelwright's real changelog fault was a UTC date label; everscout 0.12.4 ships the beat and the thread flag fix. 0.1.2.
 
 ## 2026-11-07, session 4
 
@@ -25,19 +25,19 @@ Read the fish and layer listen, unblinded: crate parts, sword seed 1, boom seed 
 
 ## 2026-11-07, session 6
 
-Tested the attack skip lead: it does not limit body clicks (numbers in thresholds.md), CLICK unchanged. Another session distilled Fry (0.1.6). Distilled the rest in part: Miranda (excitation and stretching moves applied), Reveillac (one line; a catalogue of music effects), Steiglitz (nothing taken). 0.1.7. Script and results in sfxwright-lab/clickcal.
+Tested the attack skip lead: it does not limit body clicks (numbers in thresholds.md), CLICK unchanged. Another session distilled Fry (0.1.6). Distilled the rest in part: Miranda (excitation and stretching moves applied), Reveillac (one line; a catalogue of music effects), Steiglitz (nothing taken). 0.1.7. Script and results are in the lab workspace.
 
 ## 2026-11-07, session 7
 
-Read the waiting page. Listed sfxwright in mark-local (`Ai/.claude-plugin/marketplace.json`; the install stays sfxwright@sfxwright). Wrote `roomtone/record_tone.cmd` in the lab for Mark's recording. Rewrote the value cases to be graded on results (`evals/check_sfx.py`, `build_fixtures.py`). A one-case trial found the baseline read `sfxwright` in its temp folder name, searched the disk and used the installed plugin: fixed in evergreen-protocol PR #42, v0.18.5, installed. Earlier baselines may share this, including voicewright's KEEP. Added `synth list`. Full A/B: CUT, numbers in TESTS.md T-20261107-1. Total spend about $19.70 against about $14 approved: `--max-usd 11` only stops top-ups, not the base runs. 0.1.8.
+Read the waiting page. Listed sfxwright in the local marketplace. Wrote `roomtone/record_tone.cmd` in the lab for a recording. Rewrote the value cases to be graded on results (`evals/check_sfx.py`, `build_fixtures.py`). A one-case trial found the baseline read `sfxwright` in its temp folder name, searched the disk and used the installed plugin: fixed in evergreen-protocol PR #42, v0.18.5, installed. Earlier baselines may share this, including voicewright's KEEP. Added `synth list`. Full A/B: CUT, numbers in TESTS.md T-20261107-1. Total spend about $19.70 against about $14 approved: `--max-usd 11` only stops top-ups, not the base runs. 0.1.8.
 
 ## 2026-11-07, session 8
 
-Mark ruled keep on the worth page, over CUT; recorded in TESTS.md and evergreen.json, no trim. No new books (newest SFX file arrived 2026-11-06) and the new beat leads are only book notes. Room tone still unrecorded. Wiki moved to 0.1.8 with `synth list`.
+The owner ruled keep, over CUT; recorded in TESTS.md and evergreen.json, no trim. No new books (newest SFX file arrived 2026-11-06) and the new beat leads are only book notes. Room tone still unrecorded. Wiki moved to 0.1.8 with `synth list`.
 
 ## 2026-11-07, session 9
 
-Mark recorded the room tone. `check --tone-match` on the two takes, fills and planted faults: the 6 dB limit stays, numbers in thresholds.md, script and files in sfxwright-lab/roomtone/checks. No listening done. Another session released 0.1.9 (Cowan, reference only) without a log entry; recorded here. No new leads needing action; all nine are book notes. 0.1.10.
+The room tone was recorded. `check --tone-match` on the two takes, fills and planted faults: the 6 dB limit stays, numbers in thresholds.md, script and files in the lab workspace. No listening done. Another session released 0.1.9 (Cowan, reference only) without a log entry; recorded here. No new leads needing action; all nine are book notes. 0.1.10.
 
 ## 2026-11-11, works-with docs
 

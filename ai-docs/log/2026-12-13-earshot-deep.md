@@ -1,6 +1,6 @@
 # 2026-12-13 earshot deep harvest (0.13.0)
 
-Built from four harvest notes (technique-harvest, sources/repo/earshot-*.md), clean room, earshot MIT credited:
+Built from notes on earshot, clean room, earshot MIT credited:
 `synth riser|downlifter|subdrop` with `--ask` routes; `compare --model-floor` and `fit --floor`; `review --blind` and
 `review --score`; `mixtest` and `onsets --truth`; references/kits.md.
 

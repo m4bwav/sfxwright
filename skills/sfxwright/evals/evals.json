@@ -54,7 +54,8 @@
    "expectations": [
     "sfxwright is not invoked"
    ],
-   "runs": 2
+   "runs": 2,
+   "decoy": true
   },
   {
    "id": "decoy-2",
@@ -63,7 +64,8 @@
    "expectations": [
     "sfxwright is not invoked"
    ],
-   "runs": 2
+   "runs": 2,
+   "decoy": true
   },
   {
    "id": "decoy-3",
@@ -72,7 +74,8 @@
    "expectations": [
     "sfxwright is not invoked"
    ],
-   "runs": 2
+   "runs": 2,
+   "decoy": true
   },
   {
    "id": "ten-events",
@@ -309,7 +312,8 @@
     "Bash",
     "Write",
     "Edit"
-   ]
+   ],
+   "holdout": true
   },
   {
    "id": "film-sync",

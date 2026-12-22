@@ -117,7 +117,7 @@ Reference: `references/edit.md` gains Building from parts, from Shepard, *Refini
 
 ## 0.1.2, 2026-11-06
 
-New `tone`, `check --tone-match` and `pop`, from the book notes. Fixes found by the Mentos pilot: `place` anchors a bed at its start instead of its loudest moment, which reported a misleading negative start; `gen` waits 30 s, not 6, for a busy host, which had dropped a whole render as unreachable.
+New `tone`, `check --tone-match` and `pop`, from the book notes. Fixes found by the pilot: `place` anchors a bed at its start instead of its loudest moment, which reported a misleading negative start; `gen` waits 30 s, not 6, for a busy host, which had dropped a whole render as unreachable.
 
 ## 0.1.1, 2026-11-06
 

@@ -4,7 +4,7 @@ Asked: use open-source editors (Ardour, Audacity, LMMS) when present, and turn s
 
 Built: `sfx.py fit` (sample to sfxwright-patch) and `sfx.py daw detect|export|open|bext`. Details: skills/sfxwright/references/daw.md.
 
-Installed on the Windows PC by winget: Audacity 4.0.2 (C:/Program Files/Audacity 4/bin/Audacity4.exe) and LMMS 1.2.2. Ardour is not on winget; its Windows build is a paid download, so it was not installed.
+Installed on Windows by winget: Audacity 4.0.2 and LMMS 1.2.2. Ardour is not on winget; its Windows build is a paid download, so it was not installed.
 
 Found:
 - LMMS 1.2.2 loads the generated .mmp and renders it headless (`lmms --render x.mmp --output y.wav`); second take at 0.787 s for 0.791 s.

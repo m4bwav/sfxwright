@@ -271,6 +271,47 @@ class Provenance(Base):
         run("register", l, "hit", f)
         self.assertEqual(run("ship", l)[1]["answer"], "BLOCKED")
 
+    def made(self, licence, *more):
+        """A sound list with one file that a model outside this tool made."""
+        l, f = self.make_list(), self.hit()
+        code, res = run("library", f, "--type", "generated", "--model", "MOSS-SoundEffect v2", "--licence", licence, *more)
+        self.assertEqual(code, 0, res)
+        run("register", l, "hit", f)
+        return l, f
+
+    def test_openly_licensed_model_ships_and_is_disclosed(self):
+        l, f = self.made("apache-2.0", "--prompt", "a door slams", "--seed", 7)
+        src = sfx.read_side(f)["source"]
+        self.assertEqual((src["model"], src["prompt"], src["seed"], src["ai_generated"]), ("MOSS-SoundEffect v2", "a door slams", 7, True))
+        res = run("ship", l, "--sell-as-pack")[1]
+        self.assertEqual((res["answer"], res["ai_models"], res["disclosure"]["sounds"]), ("CLEAR", ["MOSS-SoundEffect v2"], ["hit"]))
+
+    def test_model_licences_with_limits(self):
+        want = {"ltx-2-community": ("CHECK", "10M"), "hunyuan-community": ("CHECK", "South Korea"), "mirelo-paid": ("CHECK", "watermark"), "mirelo-free": ("BLOCKED", "non-commercial")}
+        for name, (answer, word) in want.items():
+            with self.subTest(name):
+                l, _ = self.made(name)
+                res = run("ship", l)[1]
+                self.assertEqual(res["answer"], answer)
+                self.assertIn(word, " ".join(res["blockers"] + res["warnings"]))
+                self.assertEqual(run("ship", l, "--sell-as-pack")[1]["answer"], "BLOCKED")
+                l.unlink()
+
+    def test_generated_counts_as_ai_and_a_missing_model_is_named(self):
+        l, f = self.make_list(), self.hit()
+        before = sfx.read_side(f)
+        code, res = run("library", f, "--type", "generated", "--licence", "mit", "--ai", "no")
+        self.assertEqual(code, 1)
+        self.assertIn("AI-made", res["error"])
+        self.assertEqual(sfx.read_side(f), before)
+        self.assertIn("--model", run("library", f, "--type", "generated", "--licence", "mit")[1]["warning"])
+        run("register", l, "hit", f)
+        res = run("ship", l)[1]
+        self.assertEqual((res["answer"], res["disclosure"]["sounds"]), ("CHECK", ["hit"]))
+        self.assertIn("no model is recorded", res["warnings"][0])
+        run("library", f, "--licence", "cc0")
+        self.assertIs(sfx.read_side(f)["source"]["ai_generated"], False)
+
     def test_ship_blocks_changed_file(self):
         l = self.make_list()
         f = self.hit()
@@ -620,9 +661,17 @@ class GroupBed(Base):
         gaps = [b - a for a, b in zip(grp["events"], grp["events"][1:])]
         self.assertLess(min(gaps), 0.2)
 
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_limp_is_a_factor(self):
+        f = self.hit()
+        r = run("sequence", f, "--out", self.d / "limp.wav", "--count", "5", "--gap", "1", "--jitter", "0", "--limp", "1.1")[1]
+        gaps = [round(b - a, 2) for a, b in zip(r["events"], r["events"][1:])]
+        self.assertEqual(sorted(gaps), [1.0, 1.0, 1.1, 1.1])
+        self.assertNotEqual(gaps[0], gaps[1])
+        for wrong in ("0", "0.1", "3"):
+            code, r = run("sequence", f, "--out", self.d / "bad.wav", "--limp", wrong)
+            self.assertEqual(code, 1)
+            self.assertIn("factor", r["error"])
+        self.assertFalse((self.d / "bad.wav").exists())
 
 
 class ReverbAndCompress(Base):
@@ -996,3 +1045,7 @@ class Compare(Base):
         code, r = run("compare", a, tiny)
         self.assertEqual(code, 1)
         self.assertIn("10 ms", r["error"])
+
+
+if __name__ == "__main__":
+    unittest.main()

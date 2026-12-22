@@ -1,30 +1,30 @@
 # Continue sfxwright
 
-Start in `D:\m4bwa\Claude\Projects\Ai`. This prompt does not change between sessions; state lives in `sfxwright/ai-docs/HANDOFF.md`.
+Start in the folder that holds the plugin clones. This prompt does not change between sessions; state lives in `sfxwright/ai-docs/HANDOFF.md`.
 
 ## Load state
 
-Read `sfxwright/ai-docs/HANDOFF.md`, `ai-docs/log.md`, `ai-docs/decisions/`, both surveys in `ai-docs/research/`, and the brief at `prompts/2026-11-06-sfxwright-plugin-kickoff.md` (success measures, integration list, stop points). Read `voicewright` as the model for shape and for "when installed" notes, and musicwright `mw.py` before writing any audio check. Use `evergreen-new` for units, `evergreen-test` for evals, `wikiwright` for the wiki, and comfyui-gen rules for hosts.
+Read `sfxwright/ai-docs/HANDOFF.md`, the newest files in `ai-docs/log/`, `ai-docs/decisions/`, both surveys in `ai-docs/research/`, and the brief at `prompts/2026-11-06-sfxwright-plugin-kickoff.md` (success measures, integration list, stop points). Read `voicewright` as the model for shape and for "when installed" notes, and musicwright `mw.py` before writing any audio check. Use `evergreen-new` for units, `evergreen-test` for evals, `wikiwright` for the wiki, and comfyui-gen rules for hosts.
 
 ## Check every session
 
-- New books: check the books folder Mark names for this session (ask, or read the git-ignored local file ai-docs/books/local-paths.md if present) against `books/sfx-wanted-books.md` by title. Distill any new or approved one by `books/plugin-learnings/INDEX.md`. Never look for or download copies.
+- New books: check the books folder the owner names for this session (or the git-ignored local file ai-docs/books/local-paths.md, if present) against `books/sfx-wanted-books.md` by title. Distill any new or approved one by `books/plugin-learnings/INDEX.md`. Never look for or download copies.
 - Open listening or decision pages: `python askwright/skills/askwright/scripts/ask.py read <page>`; if down, `serve --detach`.
 - New `ai-sfx` beat leads: `python everscout/scripts/everscout.py leads --beat ai-sfx --since <the date HANDOFF.md was updated>` (`--since` is required).
 
-## What waits on Mark
+## What waits on the owner
 
-The items under Waiting on Mark in HANDOFF.md. Always his: books to obtain, installing engines, nodes or large models, paid API use, listening picks, outward posts, directory or registry submissions, hooks or settings outside these repos, and other people's repos.
+The items under Waiting on the owner in HANDOFF.md. Always the owner's: books to obtain, installing engines, nodes or large models, paid API use, listening picks, outward posts, directory or registry submissions, hooks or settings outside these repos, and other people's repos.
 
 ## Order of work
 
 1. Read answers and act on them.
-2. Work the Owed list in HANDOFF.md in order, skipping what waits on Mark and queueing those on an askwright page.
+2. Work the Owed list in HANDOFF.md in order, skipping what waits on the owner and queueing those on an askwright page.
 3. The kickoff's order: formats, script and routes; bake-off page; edit and finish tools; evals; pilot; integration PRs; wiki; release.
 
 ## Stop early
 
-If nothing is workable without Mark, say so in two lines, print the start command, and write nothing to the repo.
+If nothing is workable without the owner, say so in two lines, print the start command, and write nothing to the repo.
 
 ## Rules
 
@@ -32,8 +32,6 @@ Worktrees for shared clones. Kill by PID only. Queue behind a busy GPU and watch
 
 ## Hand over
 
-Run the evergreen-wrapup skill (skip quietly if absent; a failure is reported but never blocks), update HANDOFF.md and the log, then print this same start command with the folder:
-
-`Execute D:/m4bwa/Claude/Projects/Ai/sfxwright/ai-docs/plans/2026-11-06-sfxwright-continue-prompt.md`
+Run the evergreen-wrapup skill (skip quietly if absent; a failure is reported but never blocks), update HANDOFF.md and the log, then print the start command with the folder: `Execute <absolute path of this file>`.
 
 Wiki gallery items follow the AGENTS.md rule: a description before each image or player, its command or prompt in a code block after it, wikiwright `check` at 0 errors before pushing the wiki.
