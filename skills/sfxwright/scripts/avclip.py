@@ -2,9 +2,13 @@
 """avclip.py: turn a WAV plus its event list into an H.264+AAC MP4 whose video
 lights up each part as it sounds. Standard library plus the ffmpeg binary.
 
-Shared by procwright (pcg.py --mp4), musicwright and sfxwright: any tool that
-renders audio from a seeded event list can hand the same list here, so the
-picture is cut from the very events that made the sound and sync is exact.
+Any tool that renders audio from a seeded event list can hand the same list
+here, so the picture is cut from the very events that made the sound and sync
+is exact.
+
+Home: skills/procwright/scripts/avclip.py in https://github.com/m4bwav/procwright
+(MIT), tested there. musicwright (mw.py render --mp4) and sfxwright (sfx.py
+--mp4) ship the same file, byte for byte: change it at home, then copy it.
 
 Views
   roll  piano roll / drum grid / chord strip over the whole piece. Rows come
@@ -34,7 +38,7 @@ import subprocess
 import sys
 import wave
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 W, H = 640, 360
 X0, X1 = 70, 630          # plot area, x
 TOP, BOT = 74, 350        # roll / wave area, y
@@ -147,7 +151,7 @@ def _text_filters(events, rows, rh, title, dur, view):
     out = []
 
     def dt(text, x, y, size, color, enable=None):
-        s = "drawtext=fontfile='%s':text='%s':x=%d:y=%d:fontsize=%d:fontcolor=%s" % (ff, _esc(text), x, y, size, color)
+        s = "drawtext=fontfile='%s':text='%s':x=%s:y=%d:fontsize=%d:fontcolor=%s" % (ff, _esc(text), x, y, size, color)
         if enable:
             s += ":enable='%s'" % enable
         out.append(s)
@@ -160,10 +164,11 @@ def _text_filters(events, rows, rh, title, dur, view):
         if e["group"] != "chord":
             continue
         xa = X0 + e["t"] / dur * (X1 - X0)
-        dt(e["label"], int(xa + 4), STRIP[0] + 7, 14, "0xB0B8CC")
         en = "gte(t\\,%.6f)*lt(t\\,%.6f)" % (e["t"], e["t"] + e["d"])
-        dt(e["label"], int(xa + 4), STRIP[0] + 7, 14, "0x12141C", en)
-        dt(e["label"], 560, 4, 30, "0xFFCD46", en)
+        if e["d"] / dur * (X1 - X0) >= 8 * len(str(e["label"])) + 6:  # small label only where it fits its box
+            dt(e["label"], int(xa + 4), STRIP[0] + 7, 14, "0xB0B8CC")
+            dt(e["label"], int(xa + 4), STRIP[0] + 7, 14, "0x12141C", en)
+        dt(e["label"], "min(560\\,w-tw-8)" if len(str(e["label"])) > 4 else 560, 4, 30, "0xFFCD46", en)
     return out
 
 
