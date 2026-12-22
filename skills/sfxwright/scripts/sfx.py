@@ -979,10 +979,24 @@ def _level_runs(lv, a, b, on, off, need):
 
 def _is_new_take(lv, i, need):
     """True when the onset at frame i is a new sound in the ring of the last one, not the grain of a rumble or a crackle:
-    it tops the loudest of the `need` frames before it by 10 dB, or by 6 dB with a 5 dB higher mean over 10 frames."""
+    it tops the loudest of the `need` frames before it by 10 dB, by 6 dB with a 5 dB higher mean over 10 frames, or by
+    3 dB when the 20 frames before it ran smooth (a bell, a tone, a whoosh: under 1.6 dB from frame to frame)."""
     rise = max(lv[i:i + 4]) - max(lv[i - need:i])
-    after, before = lv[i:i + 10], lv[i - 10:i]
-    return rise >= 10 or (rise >= 6 and sum(after) / len(after) - sum(before) / len(before) >= 5)
+    after, before, held = lv[i:i + 10], lv[i - 10:i], lv[i - 20:i]
+    rough = sum(abs(u - v) for u, v in zip(held, held[1:])) / (len(held) - 1)
+    return rise >= 10 or (rise >= 6 and sum(after) / len(after) - sum(before) / len(before) >= 5) or (rise >= 3 and rough < 1.6)
+
+
+def _shows_noise(lv, a, runs):
+    """True when a stretch that starts at frame a has a steady wait of 15 frames or more before one of its runs. Room
+    noise is there before an attack or between takes; the held tail of a take is not, and a swell does not stand still."""
+    for start, end in runs:
+        gap = lv[a:start]
+        half = len(gap) // 2
+        if len(gap) >= 15 and abs(A.median(gap[half:]) - A.median(gap[:half])) <= 3:
+            return True
+        a = end
+    return False
 
 
 def _takes(mono, sr, max_s, frame_ms=10.0, bridge_ms=60.0):
@@ -1004,10 +1018,10 @@ def _takes(mono, sr, max_s, frame_ms=10.0, bridge_ms=60.0):
         if (a, b) == (0, len(lv)):
             if top - floor < 15:  # no quiet gaps to cut at: fall back to the onsets
                 return [(s, min(e, s + max_s)) for s, e in zip(onset, onset[1:] + [len(mono) / sr])]
-        elif srt[-1] - floor < 15 or sum(abs(v - floor) <= 2 for v in srt) < max(10, 0.15 * len(srt)):
-            regions.append((a, b))  # no steady noise in this stretch: silence on both sides already bounds the take
-            continue
-        regions += _level_runs(lv, a, b, floor + max(10.0, (top - floor) * 0.3), floor + 6.0, need)
+        runs = _level_runs(lv, a, b, floor + max(10.0, (top - floor) * 0.3), floor + 6.0, need)
+        if (a, b) != (0, len(lv)) and (srt[-1] - floor < 20 or not _shows_noise(lv, a, runs)):
+            runs = [(a, b)]  # no room noise in this stretch: silence on both sides already bounds the take
+        regions += runs
     out = []
     for a, b in regions:
         s, e = a * hop / sr, b * hop / sr

@@ -201,6 +201,34 @@ class Find(unittest.TestCase):
         self.assertLess(abs(takes[1][0] - 1.0), 0.02)
         self.assertLess(abs(takes[1][1] - 1.4), 0.02)
 
+    def test_a_held_tail_is_not_the_noise_floor(self):
+        rng = random.Random(9)
+        gap = [0.0] * int(0.5 * SR)
+        n = int(0.7 * SR)
+        for db in (-20, -26, -40):  # the tail under the attack
+            g = 10 ** (db / 20)
+            tone = [g * math.sin(2 * math.pi * 430 * i / SR) for i in range(n)]
+            hiss = [g * (2 * rng.random() - 1) for i in range(n)]
+            for tail in (tone, hiss):
+                take = [0.5 * (v * min(1, (n - i) / 400) + math.sin(2 * math.pi * 240 * i / SR) * math.exp(-40 * i / SR)) for i, v in enumerate(tail)]
+                takes = sfx._takes((gap + take) * 3 + gap, SR, 4.0)
+                self.assertEqual(len(takes), 3, takes)
+                for k, (a, b) in enumerate(takes):
+                    self.assertLess(abs(a - (0.5 + 1.2 * k)), 0.03)
+                    self.assertGreater(b - a, 0.65)
+        riser = sfx.S.render("riser", SR, 1)  # starts quiet and noisy: not room noise either
+        (a, b), = sfx._takes(gap + riser + gap, SR, 4.0)
+        self.assertGreater(b - a, 0.9 * len(riser) / SR)
+
+    def test_a_knock_early_in_a_smooth_ring_is_its_own(self):
+        bell = [0.35 * math.sin(2 * math.pi * 640 * i / SR) * math.exp(-2.5 * i / SR) for i in range(2 * SR)]
+        rng = random.Random(4)
+        for i in range(int(0.15 * SR)):  # 0.35 s in, under 10 dB over the bell
+            bell[int(0.35 * SR) + i] += 0.6 * (2 * rng.random() - 1) * math.exp(-40 * i / SR)
+        starts, takes = self.takes_in_hiss(bell)
+        self.assertEqual(len(takes), 2, takes)
+        self.assertLess(abs(takes[1][0] - (starts[0] + 0.35)), 0.05)
+
     def test_errors(self):
         with tempfile.TemporaryDirectory() as d:
             q = write(Path(d) / "q.wav", beep(1))
