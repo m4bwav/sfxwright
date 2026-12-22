@@ -1763,6 +1763,8 @@ ASK_RULES = [
 ]
 # Verbs no recipe can do: say so instead of handing back a struck tone for a tear.
 ASK_CANNOT = {"splinter", "tear", "tearing", "rip", "ripping"}
+# Words for a noise that any machine makes. Alone they name a recipe, but they are no evidence against a named source.
+ASK_LOOSE = {"hum", "humming"}
 
 
 def ask(words):
@@ -1797,6 +1799,8 @@ def ask(words):
         if recipe == "modal" and not hit and "material" in chosen:
             hit = []  # a bare material word is not a strike
         score = len(hit) * 2 + len(set(used) - set(hit))  # a word already counted as a trigger earns no second point as a pick
+        if set(hit) <= ASK_LOOSE:
+            score = min(score, 2)  # one trigger's worth: "quiet", "loud" or "office" must not lift a hum over the named machine
         if hit and (best is None or score > best[0]):
             best = (score, recipe, chosen, sorted(set(used)))
     blocked = sorted(tset & ASK_CANNOT)
