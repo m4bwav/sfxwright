@@ -51,6 +51,19 @@ class SynthAsk(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertFalse(res["ok"])
 
+    def test_a_size_or_place_word_leaves_a_hum_with_its_machine(self):
+        for words in ("quiet motor hum", "loud drill humming", "busy motor hum", "pump motor hum, idle",
+                      "hum from an old motor in the office", "humming hum of a tired motor"):
+            self.check(words, "motor")
+        self.check("quiet car engine hum", "engine")
+        self.check("loud truck humming past", "engine")
+
+    def test_a_hum_without_a_machine_stays_a_room(self):
+        self.check("quiet hum in a library", "roomtone", fan=0.1, hum=0.6)
+        self.check("loud hum then a light switch", "roomtone", fan=0.9)
+        self.check("quiet hvac fan", "roomtone", fan=0.1)
+        self.check("loud ventilation duct fan hum", "roomtone")
+
     def test_ask_renders(self):
         with tempfile.TemporaryDirectory() as d:
             code, res = run("synth", "--ask", "a gentle breeze", "--out", str(Path(d) / "b.wav"), "--sr", "8000")
