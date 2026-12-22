@@ -9,6 +9,7 @@ is for a blind listen to decide: see references/routes.md.
 # harvestwright: claude-of-duty https://github.com/Leonxlnx/claude-of-duty tier A 2026-12-04
 # harvestwright: merge-conflict https://github.com/Leonxlnx/merge-conflict tier - 2026-12-04
 # harvestwright: elseviersoftwarex-softx-d-16-00016 https://github.com/ElsevierSoftwareX/SOFTX-D-16-00016 tier - 2026-12-11
+# harvestwright: soundcodex-pd-droid https://www.youtube.com/watch?v=2JSQqL_Nhd0 tier - 2026-12-22
 # harvestwright: farnell-designing-sound-machines https://mitp-content-server.mit.edu/books/content/sectbyfn/books_pres_0/8375/designing_sound.zip/practical22.html tier - 2026-12-15
 # harvestwright: sos-synth-secrets-percussion https://www.soundonsound.com/series/synth-secrets tier - 2026-12-15
 # harvestwright: tsugi-procedural-foley https://tsugi-studio.com/blog/2022/05/24/procedural-foley-sound-design-1/ tier - 2026-12-15
@@ -1666,12 +1667,104 @@ def chop(sr, rng, cuts=4, interval=0.4, crunch=0.7, board=0.6):
     return _finish(out, sr, fade_ms=20, attack_ms=0.5)
 
 
+DROIDS = ("chatter", "readout")
+
+
+def _droid_chatter(n, sr, rng, rate, lo, hi, glide):
+    """Pitch and level per sample from one restless clock: every tick picks a new pitch and either jumps or slides to it."""
+    base = 1.0 / rate
+    span = math.log(hi / lo)
+    snap = 0.004  # a jump still takes 4 ms, so it does not click
+    logf, level = math.log(lo) + 0.5 * span, 0.0
+    f_to, f_step, l_to, l_step = logf, 0.0, 0.0, 0.0
+    tick, left = base, 0
+    freqs, levels = [], []
+    for _ in range(n):
+        if left <= 0:
+            if rng.random() < 1 / 3:
+                tick = base * rng.choice((0.5, 1.0))  # the clock itself changes its mind
+            left = max(1, int(tick * sr))
+            f_to = math.log(lo) + rng.random() * span
+            f_step = (f_to - logf) / (sr * (base if rng.random() < glide else snap))
+            # a slide aims a full beat ahead, so a half-length tick cuts it off: the unfinished word
+            if rng.random() < 0.5 or level < 0.05:
+                l_to = rng.choice((0.0, 0.6, 1.0)) if freqs else 1.0  # speak at once, pause later
+                l_step = (l_to - level) / (sr * (base if rng.random() < 0.5 else snap))
+        left -= 1
+        logf = min(f_to, logf + f_step) if f_step > 0 else max(f_to, logf + f_step)
+        level = min(l_to, level + l_step) if l_step > 0 else max(l_to, level + l_step)
+        freqs.append(math.exp(logf))
+        levels.append(level)
+    return freqs, levels
+
+
+def _droid_readout(n, sr, rng, rate, lo, hi):
+    """One slow ramp sampled each time a faster one wraps: a pitch pattern that repeats, or creeps when the two rates do not divide."""
+    slow = rate / rng.choice((2.5, 3.0, 4.0, 5.0, 5.2))
+    start = rng.random()
+    span = math.log(hi / lo)
+    smooth = 1 - math.exp(-1 / (0.002 * sr))
+    logf = None
+    freqs, levels = [], []
+    for i in range(n):
+        beat = i * rate / sr
+        k = int(beat)
+        held = (start + k * slow / rate) % 1.0  # the slow ramp, as it stood when the fast one last wrapped
+        target = math.log(lo) + held * span
+        logf = target if logf is None else logf + smooth * (target - logf)
+        into, to_go = (beat - k) / rate, (1 - (beat - k)) / rate
+        freqs.append(math.exp(logf))
+        levels.append(max(0.0, min(1.0, into / 0.003, to_go / 0.006)))
+    return freqs, levels
+
+
+def droid(sr, rng, seconds=2.0, kind="chatter", rate=8.0, lo=300.0, hi=3500.0, glide=0.5, voice=0.5):
+    """Wordless machine talk from a sine: kind=chatter (a droid's babble) or readout (a computer's looping tones); rate steps a second, lo and hi Hz, glide 0-1 share of slides, voice 0-1 throat.
+
+    voice multiplies the sine by a synthetic throat (buzz below 250 Hz in syllables), the ring modulation that makes
+    it sound alive. After Sound Codex's Pure Data tutorials, which credit Farnell, Designing Sound.
+    """
+    if kind not in DROIDS:
+        raise ValueError("kind must be " + " or ".join(DROIDS))
+    if not 0.2 <= seconds <= 60:
+        raise ValueError("seconds must be 0.2 to 60")
+    if not 1 <= rate <= 30:
+        raise ValueError("rate must be 1 to 30 steps a second")
+    if not 50 <= lo < hi <= 8000:
+        raise ValueError("lo and hi must be 50 to 8000 Hz, lo below hi")
+    if hi > 0.45 * sr:
+        raise ValueError("hi must stay under 0.45 x the sample rate")
+    if not (0 <= glide <= 1 and 0 <= voice <= 1):
+        raise ValueError("glide and voice must be 0 to 1")
+    n = int(seconds * sr)
+    if kind == "readout":
+        freqs, levels = _droid_readout(n, sr, rng, rate, lo, hi)
+    else:
+        freqs, levels = _droid_chatter(n, sr, rng, rate, lo, hi, glide)
+    throat = [1.0] * n
+    if voice > 0:
+        pitch = _smooth_curve(n, 3.0, sr, rng)
+        syllable = _smooth_curve(n, 5.0, sr, rng)
+        ph, buzz = 0.0, []
+        for p in pitch:
+            ph += (90 + 90 * p) / sr
+            buzz.append(2 * (ph % 1.0) - 1)
+        buzz = _lp(_lp(buzz, 250, sr), 250, sr)
+        top = max(abs(v) for v in buzz) or 1.0
+        throat = [(1 - voice) + voice * (0.35 + 0.65 * s) * b / top for s, b in zip(syllable, buzz)]
+    ph, out = 0.0, []
+    for f, a, t in zip(freqs, levels, throat):
+        ph += f / sr
+        out.append(math.sin(2 * math.pi * ph) * a * t)
+    return _finish(out, sr, fade_ms=10, attack_ms=2)
+
+
 RECIPES = {"shaker": shaker, "modal": modal, "footstep": footstep, "click": click, "switch": switch, "beep": beep, "wind": wind,
            "fire": fire, "explosion": explosion, "whoosh": whoosh, "creak": creak, "retro": retro,
            "bubbles": bubbles, "rain": rain, "motor": motor, "engine": engine, "jet": jet, "cricket": cricket, "pluck": pluck, "ir": ir, "granular": granular,
            "sea": sea, "gunshot": gunshot, "impact": impact, "shatter": shatter, "swing": swing,
            "rolling": rolling, "scrape": scrape, "squeal": squeal,
-           "cloth": cloth, "roomtone": roomtone, "chop": chop,
+           "cloth": cloth, "roomtone": roomtone, "chop": chop, "droid": droid,
            "riser": riser, "downlifter": downlifter, "subdrop": subdrop, "drum": drum}
 
 
@@ -1759,6 +1852,11 @@ ASK_RULES = [
      {"crunch": {"onion": 0.8, "onions": 0.8, "carrot": 0.9, "carrots": 0.9, "celery": 1.0, "lettuce": 1.0, "cabbage": 1.0,
                  "herbs": 0.3, "bread": 0.5, "meat": 0.2},
       "interval": {"fast": 0.18, "quick": 0.2, "quickly": 0.2, "slow": 0.7, "slowly": 0.7}}),
+    # droid comes late: on a tie the body part or tool wins ("robot punch", "robot arm motor"); talk words lift it over a plain beep
+    ("droid", {"droid", "droids", "robot", "robots", "robotic", "readout", "telemetry"}, {},
+     {"kind": {"readout": "readout", "telemetry": "readout", "beep": "chatter", "beeps": "chatter", "beeping": "chatter",
+               "voice": "chatter", "talk": "chatter", "talking": "chatter", "chatter": "chatter", "chattering": "chatter"},
+      "rate": {"excited": 14.0, "frantic": 14.0, "fast": 14.0, "angry": 12.0, "sad": 4.0, "sleepy": 3.0, "slow": 4.0}}),
     ("modal", {"hit", "knock", "clink", "clang", "strike", "tap", "chime", "ding", "bonk"}, {},
      {"material": {w: w for w in MATERIALS}}),
 ]
@@ -1783,6 +1881,8 @@ def ask(words):
     low = re.sub(r"\bhi[\s-]*hats?\b", "hihat", low)
     low = re.sub(r"\bopen(ed)?[\s-]*hihat\b", "openhat", low)
     low = re.sub(r"\b(church|hand)[\s-]*bells?\b", r"\1bell", low)
+    low = re.sub(r"\bcomputers?[\s-]+(readouts?|chatter|chattering|beeps?|beeping|bleeps?|bleeping|thinking|talking)\b", "readout", low)
+    low = re.sub(r"\bread[\s-]outs?\b|\breadouts\b", "readout", low)
     toks = re.findall(r"[a-z0-9]+", low)
     toks = [t[:-1] if t.endswith("s") and t[:-1] in MATERIALS else t for t in toks]
     tset = set(toks)
@@ -1828,6 +1928,7 @@ def describe():
         out[name] = {"params": {k: v.default for k, v in sig.parameters.items() if k not in ("sr", "rng")}, "does": doc[0] if doc else ""}
     out["modal"]["materials"] = sorted(MATERIALS)
     out["drum"]["kinds"] = list(DRUMS)
+    out["droid"]["kinds"] = list(DROIDS)
     return out
 
 
