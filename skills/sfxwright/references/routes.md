@@ -9,30 +9,54 @@ One listener, blind, 12 sounds, level-matched, first take of each route with no 
 | One-shot, impact, foley hit | SA3 Medium, batch 4 | SA3 Small SFX only when Medium will not fit the hardware | ElevenLabs v3 if keyed and paid |
 | Footsteps | One SA3 Medium step per take, or CC0 slices; then `sequence` | | Never a generated walk |
 | UI | SA3 Medium for a physical button; `synth click, switch, beep` when there is no model or a synthetic beep is wanted | jsfxr family | Reports of jittery ElevenLabs UI sounds, one thread |
-| Retro | `synth retro`, jsfxr, ZzFX, Bfxr2 | | No AI |
+| Retro | `synth retro`, jsfxr, ZzFX 1.4.1 or later, Bfxr2 | | No AI. The noise of older ZzFX versions rings faintly metallic |
 | Ambience, loop | SA3 Medium (picked for gentle wind), or `synth fire` for fire; 15 to 60 s, `loop`, FLAC | ElevenLabs v3 `loop` | Bed plus sparse events |
 | Creature | Recorded voice or animals, slowed and processed | ElevenLabs v3, SA3 Medium | Low confidence |
 | Vehicle, machine | SA3 Medium | ElevenLabs v3 | Doppler by prompt or in post |
 | Magic, sci-fi | SA3 Medium, layered | ElevenLabs v3 | |
 | Comic stinger | SA3 Medium | musicwright when it has a melody | Won its one blind test |
-| Silent video, commercial, local | HunyuanVideo-Foley XL, outside EU, UK, KR | LTX-2.x V2V, 10 to 15 s | Install needs a yes |
-| Silent video, hosted | Mirelo SFX 2.0 | | Read its terms |
-| Over USD 1M revenue | Hosted, or a Stability licence | Procedural and CC0 stay free | Never default to SA3 |
+| Silent video, commercial, local | HunyuanVideo-Foley XL, outside EU, UK, KR | LTX-2.3 with Lightricks' Foley LoRA, clips of about 4 to 7 s, below USD 10M revenue | Install needs a yes. The LoRA is not validated on LTX-2.5 |
+| Silent video, hosted | Mirelo SFX 2.1 on a paid plan: stereo, sounds move with the picture, about USD 0.02 a second | SFX 2.0 (mono), which has a ComfyUI partner node | The output carries an AI watermark |
+| Over USD 1M revenue | Hosted, a Stability licence, or [MOSS-SoundEffect v2](#moss-soundeffect-v2-no-revenue-limit) | Procedural and CC0 stay free | Never default to SA3 |
 | Web game that may ship no audio files | Make the sound by the normal route, then pack it: Opus at 16 kbit/s inline as base64 | A parametric sketch (see RESEARCH.md), not built here | Never design the sound in code. Score the packed copy with `compare` |
-| Sample pack for sale | Procedural or own recordings | | Generator terms are unclear or against it |
+| Sample pack for sale | Procedural or own recordings | MOSS-SoundEffect v2, disclosed as AI | The other generators' terms are unclear or against it |
 
 ## ComfyUI
 
 `gen` reads `/object_info` and picks by checkpoint name. Hosts: `--host`, or `SFX_COMFY_URLS` (comma list), or local defaults. Settings from the official templates: distilled 8 steps, CFG 1, lcm, simple; `_base` 50 and 7; Open 1.0 50, 4.98, dpmpp_3m_sde_gpu, exponential. FLAC, never the templates' MP3. `EmptyLatentAudio` minimum is 1 s: trim shorter sounds. Queues behind a busy host. Comfy-Org mirrors are ungated; the licence applies regardless. If comfyui-gen is installed, follow its host rules.
 
-The ElevenLabs partner node may offer only v2, removed 2027-03-01. v3 needs the direct API or a newer node. Paid, so ask.
+Partner nodes (paid, so ask), read 2026-12-22:
+
+- **ElevenLabs Text to Sound Effects:** v3 by default. Write English, at most 450 characters; other languages are often read aloud instead. 0.5 to 30 s, with a loop switch. A ComfyUI that shows only v2 is outdated. The direct API still uses v2 when a request names no model, and v2 is switched off on 2027-03-01, so always send `model_id: eleven_text_to_sound_v3`.
+- **Mirelo Text to SFX, Video to SFX:** SFX 2.0 only, 0.1 to 600 s, mono. The same seed does not repeat a sound: keep the file.
+
+Foley LoRA for LTX-2.3 (Lightricks' guide, read 2026-12-22, not run here): mute the clip first, 960x544 at 24 fps, 89 frames as trained (the workflow loads up to 169), longer clips in windows. Audio guidance 6 to 8; near 4 it goes almost silent. Describe the action you can see and end with `No speech is present. No music is present.` Quiet scenes depend on the seed: make several.
+
+## MOSS-SoundEffect v2, no revenue limit
+
+Apache-2.0 weights (model card read 2026-12-22): 1.3B parameters, 48 kHz mono, up to 30 s, English or Chinese prompts, no fee and no registration. Untested here, so nobody has compared it with SA3 by ear: make both and listen.
+
+- ComfyUI has no node for v2. The community pack for the MOSS family loads the older v1 (8B, about 18 GB).
+- It runs from its own repository in a Python 3.12 environment, about 11 GB of weights, or as 7 GB of GGUF files in `openmoss`, a C++ server by a third party. Installing either needs a yes.
+- The card's settings: 100 steps, CFG 4, shift 5. It always renders 30 s and cuts to the length you ask for, so a click costs as much time as an ambience.
+- Record each take: `library FILE --type generated --model "MOSS-SoundEffect v2" --licence apache-2.0 --prompt TEXT --seed N`.
+
+Small or no GPU: TinyAudio (MIT, 87M parameters) makes 10 s at 44.1 kHz with 0.5 GB of GPU memory, and a one-step version runs on a CPU at some loss of quality. In its makers' test ten listeners put the larger setting level with TangoFlux. Nobody has compared it with SA3, and it is untested here.
 
 ## Prompts
 
-- **SA3:** `gen` adds `TrackType: SFX,` and `Length: X seconds`. Then source, material, space (close-up, distant, echoing), time (attack, decay, approaching). Recording words help: dead room, ribbon mic. Avoid vocal words and timing cues. Lengths: impacts 1 to 3 s, actions 3 to 6, ambience 6 to 15.
+- **SA3:** `gen` adds `TrackType: SFX,` and `Length: X seconds`. Then source, material, space (close-up, distant, echoing), time (attack, decay, approaching). Recording words help: dead room, ribbon mic. Avoid vocal words and timing cues. Lengths: impacts 1 to 3 s, actions 3 to 6, ambience 6 to 15. What it hears in a prompt is measured below.
 - **Open 1.0:** concrete physical description.
 - **ElevenLabs:** action, setting, performance; "X, then Y"; exact repeat counts are unreliable.
 - **Mirelo:** one line naming the sound.
+
+What SA3 Medium does with each part of a prompt, from 0 (no better than noise) to 1 (as good as clips that people confirmed), 100 prompts per property, judged by a model that was checked against listeners (GASA, arXiv:2612.04530, table 3; Small SFX scores about the same on most):
+
+| Heard | Half heard | Mostly ignored |
+|---|---|---|
+| coming closer or going away 0.76, pitch rising or falling 0.66, details of a person who is heard 0.61, mood 0.59, style 0.53, left or right 0.52, repeated or single 0.51, the source itself 0.51 | how many 0.43, the action 0.41, changing timbre 0.37 | a fixed pitch 0.27, which of two events comes first 0.27, moving left to right 0.23, the room 0.23, material 0.19, foreground against background 0.16, loudness 0.13, timbre 0.12, two sounds at once 0.07, duration 0.07, swelling or fading 0.05 |
+
+So ask for one source doing one thing, and describe change (falling, approaching) rather than a fixed state (low, dull): a fixed value needs something to compare it with, a change does not. Build the right-hand column yourself: order and overlap with `layer`, `sequence` or `scene`, level and fades with `edit`, the room with a reverb, a pass from left to right with `scene`. Pick a take for its material by ear. A high CLAP score is no reason to pick a take: across the eleven models tested it said little about which one follows prompts (correlation 0.26).
 
 ## Recipes (`synth`, no model)
 

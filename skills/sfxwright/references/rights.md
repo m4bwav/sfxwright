@@ -1,6 +1,6 @@
 # Rights and disclosure
 
-Not legal advice. Checked 2026-11-06; wording changes. `sfx.py ship` applies the table in code.
+Not legal advice. Models, services and stores read again on 2026-12-22, the source table on 2026-11-06; wording changes. `sfx.py ship` applies the table in code.
 
 ## Sources
 
@@ -19,9 +19,13 @@ A re-encoded, packed or re-synthesized copy of a sound (a parametric sketch incl
 ## Models
 
 - **Stable Audio 3 and Open 1.0:** Stability Community License. Business use requires registering; ends above USD 1M yearly revenue with affiliates. You own outputs as far as law allows. Whether earlier output survives termination: the text is silent. Do not bundle weights.
-- **ElevenLabs:** free plan non-commercial per its use policy, though a product page differs; assume so. Paid is commercial; selling as a pack unverified.
-- **Non-commercial weights:** AudioLDM 2, TangoFlux, AudioGen, Woosh, MMAudio, ControlFoley. Research or personal use only.
-- **HunyuanVideo-Foley:** not valid in the EU, UK or South Korea; output may not improve other AI models.
+- **MOSS-SoundEffect v2 (Apache-2.0), TinyAudio (MIT):** free for any use, no revenue limit and no claim on what you make. In `library`: `--licence apache-2.0` or `mit`.
+- **LTX-2.x with the Foley LoRA:** free below USD 10M yearly revenue, a paid licence from there on; no claim on your output (`ltx-2-community`).
+- **ElevenLabs:** the use policy bars commercial use on a free plan, and using output to train any AI model. Paid is commercial; selling as a pack unverified.
+- **Mirelo:** free plan non-commercial. On a paid plan the rights in the output are yours; it may not train AI models. Mirelo may train on your clips and results unless you switch that off (paid plans) or use an organization's API key. Every file carries an inaudible watermark and, where the format allows, Content Credentials.
+- **Non-commercial weights:** AudioLDM 2, TangoFlux, AudioGen, Woosh, MMAudio, ControlFoley, AudioX-Turbo. Research or personal use only.
+- **The tag is not the licence:** PrismAudio is tagged MIT, and its card allows research and teaching only. Foley-Omni is tagged MIT and ships parts of MMAudio, which are non-commercial. Read the card and the licence of every bundled part.
+- **HunyuanVideo-Foley:** not valid in the EU, UK or South Korea; output may not improve other AI models (`hunyuan-community`).
 - **Procedural:** no training data, no licence question.
 
 ## Recording your own
@@ -39,5 +43,6 @@ Reported as registered marks, secondary sources: NBC chimes, Intel bong, THX Dee
 ## Stores
 
 - **Steam:** disclose Pre-Generated AI content that ships and players consume, sound included; Live-Generated also needs guardrails.
-- **itch.io:** tag generative AI; sound packs sold as game assets too. Self-contained algorithms without large external datasets need no disclosure, which favours procedural.
+- **itch.io:** tag generative AI. For game asset and soundtrack pages the rule is "strictly" enforced, and an untagged page may be delisted. Self-contained algorithms without large external datasets need no disclosure, which favours procedural.
+- **EU:** a service that generates audio must mark its output so that software can detect it as AI-made (AI Act, article 50(2)), since 2 August 2026, and since 2 December 2026 for systems that were older. Expect hosted sounds to be recognizable, and never deny it. The duty is the maker's of the AI system, not yours as its user.
 - **Epic:** no rule found. **Apple:** no AI label found in the part read; you need rights to content. **Google Play:** rules on runtime generation.

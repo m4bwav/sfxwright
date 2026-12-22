@@ -13,20 +13,25 @@
   "source": null,
   "topic": "AI and procedural sound effects: models, ComfyUI routes, craft, checks, library licences, store disclosure",
   "tier": "fast",
-  "interval_days": 14,
-  "last_checked": "2026-11-06",
-  "next_due": "2026-11-20",
-  "verify_at_use": true,
+  "interval_days": 9.33,
+  "last_checked": "2026-12-22",
+  "next_due": "2026-12-31",
+  "verify_at_use": false,
   "volatile_claims": [
     {
-      "claim": "Model ranks and licences in references/routes.md and rights.md",
-      "last": "2026-11-06",
-      "every_days": 14
+      "claim": "Models, services, prices and licences in references/routes.md and references/rights.md",
+      "checked": "2026-12-22",
+      "recheck_days": 30
     },
     {
       "claim": "Steam and itch.io wording in references/rights.md",
-      "last": "2026-11-06",
-      "every_days": 30
+      "checked": "2026-12-22",
+      "recheck_days": 30
+    },
+    {
+      "claim": "ElevenLabs switches off eleven_text_to_sound_v2 on 2027-03-01 (references/routes.md)",
+      "checked": "2026-12-22",
+      "recheck_days": 60
     }
   ],
   "contradiction": null,
@@ -43,12 +48,18 @@
       "m": null,
       "interval_after": 14,
       "note": "created"
+    },
+    {
+      "date": "2026-12-22",
+      "m": 0.5,
+      "interval_after": 9.33,
+      "note": "Models, services, licences, stores and the EU rule read again (R-20261222-1 to -4). New: an open model without a revenue limit, what Stable Audio 3 hears in a prompt. Fixed: generated files recorded as not AI-made, missing licence names, limp read as a percentage. No model was run."
     }
   ],
   "counts": {
     "learnings": 3,
     "changes": 2,
-    "research": 2,
+    "research": 3,
     "tests": 0
   },
   "consolidate_every": 25,
@@ -62,7 +73,7 @@
     "skills": {
       "sfxwright": {
         "verdict": "CUT",
-        "ruling": "keep, Mark 2026-11-07: records and the ship check matter more than this test shows",
+        "ruling": "keep, owner 2026-11-07: records and the ship check matter more than this test shows",
         "why": "no gain beyond noise (+8 points (noise margin 16)) at 1.72x the cost",
         "body_tokens": 1496,
         "listing_tokens": 239,

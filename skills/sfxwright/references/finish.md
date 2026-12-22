@@ -25,8 +25,8 @@ Loudness specs measure whole mixes: EBU R128 -23 LUFS, -1 dBTP; ATSC A/85 -24 LK
 ## Engines
 
 - **Unity:** ADPCM about 3.5:1 for noisy repeated sounds; Decompress On Load for small sounds, where Vorbis costs about 10x in memory; Audio Random Container for playlists. Mixer DSP: lower an Audio Source's Max Distance from the 500 default, since spatializing costs DSP while a listener is in range; send groups to one shared reverb or Duck Volume on a return rather than one per group; a duck needs a soft knee and a release of a few hundred ms, or the bed clicks and pumps. Import by use (Lanham, ch. 11): short and frequent, PCM with Decompress On Load; medium and frequent, or short and rare, ADPCM Compressed In Memory; medium-long and rare but quick to start, Vorbis under 100 quality Compressed In Memory; long beds and music, Vorbis Streaming. Vorbis on a short grunt costs decode CPU for nothing. Check the current manual.
-- **Godot:** `AudioStreamRandomizer`: `random_pitch` between 1/value and value, `random_volume_offset_db`.
-- **Roblox:** mp3, ogg, wav, flac; under 20 MB and 7 minutes; up to 48 kHz; import limits and moderation apply; you must hold the rights.
+- **Godot:** `AudioStreamRandomizer`: `random_pitch` between 1/value and value, `random_volume_offset_db`; `random_pitch_semitones` sets the same range in semitones.
+- **Roblox:** mp3, ogg, wav, flac; under 20 MB and 7 minutes; up to 48 kHz; 2,000 free imports in 30 days with a verified ID, 100 without, so plan variation sets for it; moderation applies; you must hold the rights.
 - **Unreal:** MetaSounds has procedural footstep templates.
 - **FMOD:** multi instruments with shuffle, scatterer, modulators on pitch and volume.
 - **WebAudio (browser games):** keep the last target set on each AudioParam and call `setTargetAtTime` only when the new value differs by more than 1%. Per-frame calls with the same value pile up automation events and cost CPU for no change.

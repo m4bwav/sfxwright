@@ -1,16 +1,38 @@
 # Research
 
-Full surveys: `ai-docs/research/` in the repository. Search plan for refresh:
+Findings and sources behind [SKILL.md](SKILL.md). Changes: [CHANGELOG.md](CHANGELOG.md); lessons from use: [LEARNINGS.md](LEARNINGS.md); test runs: [TESTS.md](TESTS.md). Full surveys: `ai-docs/research/` in the repository.
 
-- Releases: Stability-AI/stable-audio-3, Comfy-Org/workflow_templates, comfyanonymous/ComfyUI, SonyResearch/Woosh, xiaomi-research/controlfoley, phazei/ComfyUI-HunyuanVideo-Foley, elevenlabs/skills, kanaworksai-hue/audio-studio-mcp, HamSanders/soundbox.
-- Pages: stability.ai/community-license-agreement, elevenlabs.io/docs/overview/capabilities/sound-effects, elevenlabs.io/use-policy, mirelo.ai/blog, partner.steamgames.com/doc/gettingstarted/contentsurvey, itch.io/docs/creators/quality-guidelines, freesound.org/help/faq.
-- Beat: `ai-sfx`.
+## Search plan
+
+Lists first, keywords second: a new model has a name nobody searches for.
+
+Subject (models and services, rights):
+
+- Hugging Face, the most liked and the newest models for text-to-audio and video-to-audio; read each card and licence, not the tag
+- Stability-AI/stable-audio-3, OpenMOSS/MOSS-TTS, SonyResearch/Woosh, HunyuanVideo-Foley, Lightricks' Foley LoRA (LTX-2.5 support?)
+- elevenlabs.io/docs/overview/models, mirelo.ai/blog and /pricing
+- stability.ai/community-license-agreement, elevenlabs.io/use-policy, mirelo.ai/terms, partner.steamgames.com/doc/gettingstarted/contentsurvey, itch.io/docs/creators/quality-guidelines, freesound.org/help/faq, AI Act article 50
+
+Tooling (ComfyUI, engines, small synths):
+
+- docs.comfy.org/llms.txt: audio nodes and partner nodes
+- create.roblox.com/docs/audio/assets, Godot's AudioStreamRandomizer
+- KilledByAPixel/ZzFX, HamSanders/soundbox, GhazaGG/Game-Sound-Effect-for-Claude (a peer skill; its `match.py` fits a patch to a recording: compare it with `fit`)
+
+Practice (sound design):
+
+- arXiv cs.SD and eess.AS: "sound effects", foley, "video-to-audio"
+- designingsound.org, asoundeffect.com; the everscout beat `ai-sfx`
+
+Testing (evaluation):
+
+- benchmarks that test one property of a prompt or a room at a time; listening tests and how many people listened; what CLAP scores are used for
+
+Unsettled: quality per job (one listener, one seed), MOSS-SoundEffect v2 and TinyAudio against SA3 by ear, output after crossing the Stability cap, ElevenLabs resale and training data, cleanup artifacts.
 
 Books: Zdanowicz and Bambrick, *The Game Audio Strategy Guide* (Routledge, 2020) for the job-first gate, 3D mono, layer staging, repeated-trigger tests and footstep counts (2026-11-13).
 
 Books: Loy, *Musimathics* vols. 1 and 2 (MIT Press) for the Karplus-Strong `pluck`, the Doppler `whoosh passby` shape and the 30 ms tuned-hit line (2026-11-14). Pitch and Doppler shape are unit-tested; the hit length is a book rule, unverified. Its FM bell was built and dropped: see LEARNINGS.
-
-Unsettled: quality per job, output after crossing the Stability cap, ElevenLabs resale and training data, watermarks on open models, cleanup artifacts.
 
 File-free web route, recorded 2026-11-28, not built (harvestwright: kevintngo-audio https://github.com/kevintngo/lumenwake tier - 2026-11-28): kevintngo/lumenwake (MIT) ships 77 library and generated effects as a parametric "sketch codec". A build tool reduces each sound to key-framed noise band levels, tracked partials and a pitched buzz, written as base-64 text; the game rebuilds the buffers at start, so no audio file is fetched. Its shipped file: about 2.0 KB per second. Our test on ten short sounds, by `compare`'s measure: sketch 21,340 bytes, 3.77 dB band error, envelope r 0.963; Opus 16 kbit/s 25,083 bytes, 1.98 dB, 0.985; Opus 6 kbit/s 10,258 bytes, 5.85 dB, 0.925. Inline in a JavaScript bundle Opus must be base64, so the sketch deflates to about half of Opus 16 at about twice the error. Rule: make the sound by the normal route, then pack it; never design it in code. Inline Opus 16 is the default until a size-limited web game needs the sketch (about 500 lines of analyser and 250 of player to write). Entry test if built: at most 4 dB mean band error and 2.2 KB per second on the same ten inputs, then a blind listen against inline Opus. Nothing was heard.
 
@@ -35,32 +57,60 @@ Breaking, swinging and thunder, read 2026-12-11 for 0.7.0. Breaking: Warren and 
 - Track: subject
 - Sources: https://arxiv.org/abs/2610.10774
 - Magnitude: minor
-- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-keepers.json)
+- Applied: none
 
 ### R-20261217-2 · 2026-12-17 · FoleyForge: instruction-based editing of sound effects
 - Summary: Rectified-flow model edits an existing SFX from a free-form instruction while keeping its identity, with loudness, strength and contour controls. Watch for weights; it would fill sfxwright's 'edit a take' gap between DSP and full regeneration.
 - Track: subject
 - Sources: https://arxiv.org/abs/2611.08695
 - Magnitude: minor
-- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-keepers.json)
+- Applied: none
 
 ### R-20261219-1 · 2026-12-19 · Synthetic Reference Audio: Generated Sound as an Intermediate Step to Real Library Recordings in Film
 - Summary: Pro Tools study with 13 sound designers: AI that only marks where sound is needed kept authorship and pride intact; generated placeholder audio then swapped for library recordings is the use pros accept. For sfxwright: offer spotting and reference-temp modes.
 - Track: subject
 - Sources: https://arxiv.org/abs/2612.03517
 - Magnitude: minor
-- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
+- Applied: none
 
 ### R-20261219-2 · 2026-12-19 · CoTTAGE: An Explainable Judge for Text-to-Audio Generation
 - Summary: Reason-then-score judge for text relevance and audio quality that correlates with human ratings and gives grounded explanations. Watch item for sfxwright take scoring.
 - Track: subject
 - Sources: https://arxiv.org/abs/2611.17644
 - Magnitude: minor
-- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
+- Applied: none
 
 ### R-20261220-1 · 2026-12-20 · Sound effect synthesis from language-independent mimicry: a case study on explosion sounds
 - Summary: PronounSE learns spectral correspondences between a vocal imitation and a target sound effect, so the output follows the mimicry's nuances. For sfxwright: vocal sketching as a control input.
 - Track: subject
 - Sources: https://doi.org/10.1108/atsip-02-2026-0010
 - Magnitude: minor
-- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b3-keepers.json)
+- Applied: none
+
+### R-20261222-1 · 2026-12-22 · Models: an open one without a revenue limit, and what the services changed
+- Summary: MOSS-SoundEffect v2 (Apache-2.0, 1.3B, 48 kHz, up to 30 s; released 2026-05-25) had been missed since the first survey, because the watch list named repositories and nobody read the list of models per task. TinyAudio (MIT, 87M). Mirelo SFX 2.1 (2026-12-15) makes stereo. ElevenLabs v3 is the default of ComfyUI's partner node; the API still defaults to v2, which ends on 2027-03-01. Stable Audio 3, Woosh and HunyuanVideo-Foley: no new weights since November.
+- Track: subject, tooling
+- Sources: https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0, https://github.com/OpenMOSS/MOSS-TTS/tree/main/moss_soundeffect_v2, https://github.com/pwilkin/openmoss, https://github.com/richservo/comfyui-moss-tts, https://huggingface.co/junxiliu/TinyAudio, https://arxiv.org/abs/2609.31525, https://mirelo.ai/blog/mirelo-sfx-2-1-runway, https://mirelo.ai/pricing, https://docs.comfy.org/built-in-nodes/ElevenLabsTextToSoundEffects.md, https://docs.comfy.org/built-in-nodes/MireloVideoToSFX.md, https://elevenlabs.io/docs/overview/models.md, https://github.com/KilledByAPixel/ZzFX/commit/7e0cd48da2c1cb6b16b4a7ad7e87bf3f0cf321b8
+- Magnitude: 0.6
+- Applied: references/routes.md, licence names in `sfx.py`. No new model was run.
+
+### R-20261222-2 · 2026-12-22 · Sound for a silent video, locally: an official LoRA
+- Summary: Lightricks publishes a Foley LoRA for LTX-2.3 that keeps the picture fixed and generates only the sound; LTX-2.5 support is announced, not validated. The LTX-2 licence is free below USD 10M yearly revenue. PrismAudio and Foley-Omni are tagged MIT and are not free for commercial use.
+- Track: subject
+- Sources: https://docs.ltx.io/open-source-model/feature-guides/audio/video-to-audio-foley, https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2, https://huggingface.co/FunAudioLLM/PrismAudio, https://huggingface.co/CocoBro/Foley-Omni, https://github.com/hkchengrex/MMAudio#license
+- Magnitude: 0.4
+- Applied: references/routes.md, references/rights.md
+
+### R-20261222-3 · 2026-12-22 · What a prompt can and cannot order
+- Summary: GASA tests 25 properties one by one on eleven models, Stable Audio 3 among them: change is rendered, fixed values mostly are not, and models leave out one of two sounds that should overlap. RoomSFX: sources made apart, with one room response per place, beat models that bake everything into one track. StemCue: the time of each stem has to come from the editor. AcoustiTrace (abstract only) finds that good models still break simple acoustics.
+- Track: practice, testing
+- Sources: https://arxiv.org/abs/2612.04530, https://arxiv.org/abs/2612.09564, https://arxiv.org/abs/2612.17710, https://arxiv.org/abs/2608.02035
+- Magnitude: 0.5
+- Applied: references/routes.md (table of what is heard), references/plan.md
+
+### R-20261222-4 · 2026-12-22 · Stores, libraries and the EU
+- Summary: Steam's wording is unchanged. itch.io says it strictly enforces the AI tag on game asset and soundtrack pages and may delist a page without it. Freesound's panel for AI preferences (July 2026) concerns training, not use. AI Act article 50(2): makers of generative systems mark audio in a machine-readable way since 2026-08-02, older systems since 2026-12-02 (article 111).
+- Track: subject
+- Sources: https://partner.steamgames.com/doc/gettingstarted/contentsurvey, https://itch.io/docs/creators/quality-guidelines, https://freesound.org/help/faq/, https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-50, https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-111
+- Magnitude: 0.3
+- Applied: references/rights.md

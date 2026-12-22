@@ -214,7 +214,7 @@ Not checked in depth: [sfxengine](https://sfxengine.com/mcp), [Doseedo](https://
 
 **Vendor pages:** [ElevenLabs blog](https://elevenlabs.io/blog), [Mirelo blog](https://mirelo.ai/blog), [Comfy blog](https://blog.comfy.org), [Stability licence](https://stability.ai/community-license-agreement) (watch the date line), [Tenitsky guides](https://tenitsky.com/guides/stable-audio-3-sound-effects/).
 
-**Forums:** [A Sound Effect](https://www.asoundeffect.com/gdc26/) (annual game audio GDC guide; 2026 lists an AI Audio Roundtable), [Game Audio Learning communities](https://www.gameaudiolearning.com/communities) (Discord list), Harmonai Discord (named by Stability's guide), Reddit r/GameAudio, r/sounddesign, r/comfyui via RSS per Mark's standing rules, [GameDev.net](https://gamedev.net/forums/topic/720371-ai-or-not-ai/).
+**Forums:** [A Sound Effect](https://www.asoundeffect.com/gdc26/) (annual game audio GDC guide; 2026 lists an AI Audio Roundtable), [Game Audio Learning communities](https://www.gameaudiolearning.com/communities) (Discord list), Harmonai Discord (named by Stability's guide), Reddit r/GameAudio, r/sounddesign, r/comfyui via RSS, [GameDev.net](https://gamedev.net/forums/topic/720371-ai-or-not-ai/).
 
 **YouTube:** no AI-SFX channel was worth listing. General game sound: [Game Audio Learning](https://www.youtube.com/c/GameAudioAnalysis), and Akash Thakkar and Marshall McGee from [A Sound Effect's list](https://www.asoundeffect.com/youtube-sound-design-channels/). They are for craft, not models.
 

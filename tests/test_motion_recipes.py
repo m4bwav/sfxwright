@@ -79,10 +79,6 @@ class MotionRecipes(unittest.TestCase):
             self.assertEqual(res["recipe"], recipe, words)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class EdgeCases(unittest.TestCase):
     def test_seconds_must_be_positive(self):
         import contextlib
@@ -105,3 +101,7 @@ class EdgeCases(unittest.TestCase):
         for words in ("bass drop sub", "sub drop", "sub bass drop", "drop the sub", "808 drop sub"):
             self.assertEqual(S.ask(words)["recipe"], "subdrop", words)
         self.assertNotEqual(S.ask("drop the subject")["recipe"] if S.ask("drop the subject")["ok"] else None, "subdrop")
+
+
+if __name__ == "__main__":
+    unittest.main()

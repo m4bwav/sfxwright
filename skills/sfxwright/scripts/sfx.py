@@ -61,7 +61,7 @@ import sfx_patch as PT  # noqa: E402
 import sfx_daw as DAW  # noqa: E402
 import sfx_fit as FIT  # noqa: E402
 
-VERSION = "0.31.1"
+VERSION = "0.32.0"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")
@@ -79,9 +79,15 @@ LICENCES = {
     "cc-by-nc-sa": dict(commercial=False, edit=True, attribution=True, note="no commercial use"),
     "cc-by-nd": dict(commercial=True, edit=False, attribution=True, note="no derivatives: use unaltered"),
     "cc-by-nc-nd": dict(commercial=False, edit=False, attribution=True, note="no commercial use, no derivatives"),
+    "mit": dict(commercial=True, edit=True, resale=True, note=""),
+    "apache-2.0": dict(commercial=True, edit=True, resale=True, note=""),
     "stability-community": dict(commercial=True, edit=True, resale=None, note="register with Stability for business use; ends above USD 1M yearly revenue with affiliates"),
     "elevenlabs-paid": dict(commercial=True, edit=True, resale=None, note="paid plan; read the terms before selling sounds as a pack"),
     "elevenlabs-free": dict(commercial=False, edit=True, note="the use policy bars commercial use on a free plan"),
+    "ltx-2-community": dict(commercial=True, edit=True, resale=None, note="LTX-2.x is free below USD 10M yearly revenue; from there on a paid licence is needed"),
+    "hunyuan-community": dict(commercial=True, edit=True, resale=None, note="not valid in the EU, the UK or South Korea; output may not improve other AI models"),
+    "mirelo-paid": dict(commercial=True, edit=True, resale=None, note="paid plan; the file carries an inaudible AI watermark; output may not train AI models"),
+    "mirelo-free": dict(commercial=False, edit=True, note="the terms allow only non-commercial use on the free plan"),
     "sonniss-gdc": dict(commercial=True, edit=True, resale=False, no_ai_training=True, note="no redistribution as sound effects; no AI training"),
     "commercial-library": dict(commercial=None, edit=True, resale=False, no_ai_training=True, note="read this pack's EULA; many bar AI training"),
     "research-only": dict(commercial=False, edit=True, note="weights are non-commercial"),
@@ -370,7 +376,7 @@ def audio_routes(info):
                 te = next((c for c in clips if want in c.lower().replace("-", "_")), None)
                 routes.append({"ckpt": ck, "model": frag, "family": fam, "text_encoder": te, "licence": MODELS[frag][1], "ready": bool(te)})
                 break
-    partner = [n for n in ("ElevenLabsTextToSoundEffects", "MireloTextToSFX", "MireloVideoToSFX") if n in info]
+    partner = [n for n in ("ElevenLabsTextToSoundEffects", "MireloTextToSFX", "MireloVideoToSFX", "PikaSFXNode") if n in info]
     return routes, partner
 
 
@@ -713,12 +719,19 @@ def cmd_daw(a):
 def cmd_library(a):
     if a.licence not in LICENCES:
         raise Fail("licence must be one of: " + ", ".join(sorted(LICENCES)))
-    rec = {"type": a.type, "licence": a.licence, "library": a.library or "", "title": a.title or "", "author": a.author or "", "url": a.url or "", "date": today(), "ai_generated": a.ai == "yes"}
+    made = a.type == "generated"
+    if made and a.ai == "no":
+        raise Fail("--type generated means that a model made the sound, so it counts as AI-made; for a sound that code made without a model use --type other")
+    rec = {"type": a.type, "licence": a.licence, "library": a.library or "", "title": a.title or "", "author": a.author or "", "url": a.url or "", "date": today(), "ai_generated": made or a.ai == "yes"}
+    rec.update({k: v for k, v in (("model", a.model), ("prompt", a.prompt), ("seed", a.seed)) if v is not None})
     if a.licence in ("cc-by", "cc-by-sa", "cc-by-nd", "cc-by-nc", "cc-by-nc-sa", "cc-by-nc-nd", "cc-sampling+") and not a.author:
         raise Fail("this licence needs credit: pass --author")
     for f in a.files:
         write_side(f, rec)
-    return {"ok": True, "files": a.files, "note": LICENCES[a.licence]["note"]}
+    res = {"ok": True, "files": a.files, "note": LICENCES[a.licence]["note"]}
+    if made and not a.model:
+        res["warning"] = "no --model given: the record cannot say which model or service made this, and `ship` will ask"
+    return res
 
 
 def cmd_register(a):
@@ -1508,6 +1521,8 @@ def cmd_vary(a):
 
 def cmd_sequence(a):
     guard_edit(a.files, a.override_licence)
+    if not 0.5 <= a.limp <= 2:
+        raise Fail("--limp is a factor from 0.5 to 2: 1.1 makes every second gap 10 percent longer; got %g" % a.limp)
     rng = random.Random(a.seed)
     hits = [A.read_audio(f) for f in a.files]
     sr = hits[0].sr
@@ -2505,6 +2520,8 @@ def cmd_ship(a):
                     block.append("%s: edited, but the licence forbids derivatives" % who)
                 if src.get("ai_generated"):
                     disclose.add(s["id"])
+                    if not src.get("model"):
+                        warn.append("%s: AI-made, but no model is recorded; a store or client may ask which one" % who)
     verdict = "BLOCKED" if block else ("CHECK" if warn else "CLEAR")
     res = {"ok": True, "answer": verdict, "files": files, "commercial": commercial, "blockers": sorted(set(block)), "warnings": sorted(set(warn)), "attribution_owed": owed, "ai_models": [m for m in models if m]}
     if disclose:
@@ -2657,7 +2674,10 @@ def build_parser():
     c.add_argument("--title")
     c.add_argument("--author")
     c.add_argument("--url")
-    c.add_argument("--ai", default="no", choices=("yes", "no"))
+    c.add_argument("--ai", choices=("yes", "no"), help="default: yes for --type generated, no for the rest")
+    c.add_argument("--model", help="model or service that made the file")
+    c.add_argument("--prompt")
+    c.add_argument("--seed", type=int)
     c = add("register", cmd_register)
     c.add_argument("list")
     c.add_argument("id")
@@ -2769,7 +2789,7 @@ def build_parser():
     c.add_argument("--count", type=int, default=8)
     c.add_argument("--gap", type=float, default=0.55)
     c.add_argument("--jitter", type=float, default=0.08)
-    c.add_argument("--limp", type=float, default=1.03, help="every second gap is this much longer: feet differ")
+    c.add_argument("--limp", type=float, default=1.03, help="factor for every second gap, 0.5 to 2: 1.03 makes it 3 percent longer, because feet differ")
     c.add_argument("--gain", type=float, default=2.0)
     c.add_argument("--breaks", help="comma-separated cut times; timing restarts after each")
     c.add_argument("--walkers", type=int, default=1, help="3+ = group bed: each walker gets its own phase and pace")

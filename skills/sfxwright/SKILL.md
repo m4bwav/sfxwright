@@ -1,9 +1,9 @@
 ---
 name: sfxwright
-description: "Plan, make, edit, check and document sound effects for games, film, video and apps, keeping each file's source and licence on disk. A brief, shot list or game event list becomes a sound list; sounds come from procedural recipes with no model, any reachable ComfyUI, hosted APIs or CC0 libraries; variation sets, loops, layers and footstep sequences are built by script; measured checks catch clipping, clicks, DC, cut ends, padding and bad seams; `ship` answers 'can we ship this?'. Use whenever a project needs a sound effect or foley: 'I need a door creak', 'sound list for my game', 'footsteps on gravel', 'add sound to this cut', 'six variations of this hit', 'why does this loop click', 'can I use this Freesound file commercially', 'which AI model for SFX'. Also first for any request to recreate a sound from a named film or a famous trademarked sound. Whole music cues and songs are musicwright; voices are voicewright. Also 'refresh sfxwright'."
+description: "Plan, make, edit, check and document sound effects for games, film, video and apps, keeping each file's source and licence on disk. A brief, shot list or game event list becomes a sound list; sounds come from procedural recipes with no model, any reachable ComfyUI, hosted APIs or CC0 libraries; variation sets, ambience loops, layers, footstep sequences, seeded 8-bit sounds and waveform videos with a moving playhead are built by script; measured checks catch clipping, clicks, DC, cut ends, padding and bad seams; `ship` answers 'can we ship this?'. Use whenever a project needs a sound effect or foley: 'I need a door creak', 'sound list for my game', 'footsteps on gravel', 'add sound to this cut', 'six variations of this hit', 'why does this loop click', 'can I use this Freesound file commercially', 'which AI model for SFX'. Also first for any request to recreate a sound from a named film or a famous trademarked sound. Whole music cues and songs are musicwright; voices are voicewright. Also 'refresh sfxwright'."
 license: MIT
 metadata:
-  version: 0.31.1
+  version: 0.32.0
 ---
 
 # sfxwright
@@ -14,7 +14,7 @@ Outcome: every sound is a row in a `sounds.json` list with its event, layers, va
 
 ## Step 0: freshness
 
-Read `evergreen.json`. If `contradiction` is set or today is on or after `next_due`, say so in one line, do the task, then run `evergreen-refresh`. If `verify_at_use` is true, re-check model and licence claims before relying on them. The `ai-sfx` everscout beat feeds refreshes when present.
+Read `evergreen.json`. If `contradiction` is set or today is on or after `next_due`, say so in one line, do the task, then run `evergreen-refresh`. Read the source page again before you rely on a claim there that is older than its `recheck_days`. The `ai-sfx` everscout beat feeds refreshes when present.
 
 ## Step 1: rights first
 
@@ -43,6 +43,7 @@ SFX synth riser --param seconds=2 --param curve=3   # also downlifter, subdrop; 
 SFX patch render patches/coin.json --out coin.wav   # JSON synth patch; also validate, check, randomize --seed N --amount 0.3, starters --out DIR
 SFX gen "heavy wooden crate dropped on concrete, dead room" --seconds 2 --takes 4 --out takes/ --name crate
 SFX library found.wav --licence cc0 --library Freesound --title "..." --url ...
+SFX library made.wav --type generated --model "NAME" --licence apache-2.0 --prompt "..." --seed 7   # made with a model outside this tool
 SFX find sketch.wav library/ --segments   # search a library by sound (a take, a sketch or a vocal imitation); takes inside long files too
 SFX register sounds.json crate takes/crate_01.flac
 ```

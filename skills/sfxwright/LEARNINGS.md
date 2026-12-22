@@ -1,44 +1,147 @@
 # Learnings
 
-## 2026-11-20 scene reverb: match the tails, then expect interference on high tones
-Trigger: the harvest prototype for arXiv:2610.34415 used a separate noise IR per channel; a centred 440 Hz tone read -6.5 dB L/R. Fix in `scene`: one mono tail plus an all-pass side above 1 kHz, so L and R have the same magnitude per band and share the low band. Measured at 16 kHz: 220 and 440 Hz within 0.4 dB in dry, moderate and reverberant rooms; 1 kHz up to 1.7 dB, 2 kHz 1.1 dB, 4 kHz 1.0 dB. The rest is the side signal's phase against the direct sound on a steady tone, which no fixed stereo reverb avoids. Always test a stereo reverb with a tone, not only noise; noise averages the fault away.
+Lessons from use. The rules they led to: [SKILL.md](SKILL.md); sources: [RESEARCH.md](RESEARCH.md); changes: [CHANGELOG.md](CHANGELOG.md); test runs: [TESTS.md](TESTS.md).
 
-## 2026-11-20 avsync on real clips: few events, false events
-Trigger: first real run, two 8.7 s MiniMax H3 clips with generated audio (24 fps). One read 2 motion events and 4 onsets, lag 249 ms from a single pair; the other 3 events (one at 0.04 s, the first frame settling) and 8 onsets, lag 150 ms from 2 pairs, LOW_MATCH. Neither lag means anything: camera moves and cuts make motion events with no sound, and beds and music make onsets with no motion. Fix: FEW_EVENTS replaces LATE/EARLY under 3 matched pairs. Read the counts before the flags; trust a lag only with many sharp events (impacts, steps). Onsets read about 10 ms early on clean clicks (the onset reader's rise start), so a lag of -11 ms is in sync.
+### L-001 · 2026-11-06 · Length is a maximum (`length-is-a-maximum`)
+- Trigger: a 3 s request to SA3 Medium returned 1.6 s of sound and then silence.
+- Hypothesis: the model fills a fixed window and pads what it does not need.
+- Rule: tidy every generated take and judge `sound_s`, not the file's length.
+- Evidence: listening test of 2026-11-06, take readings.
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-11-06
 
-## 2026-11-06 Length is a maximum
-Trigger: a 3 s request to SA3 Medium returned 1.6 s of sound and silence. Hypothesis: always tidy generated takes and judge `sound_s`, not file length.
+### L-002 · 2026-11-06 · A noise floor must be steady (`steady-floor`)
+- Trigger: NOISE_FLOOR fired on every fading sound.
+- Hypothesis: a decay passes through the floor level for a moment, a real floor stays there.
+- Rule: call it a floor only after 200 ms of frames near it, 20 dB under the peak.
+- Evidence: calibration run of 2026-11-06, references/thresholds.md.
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-11-06
 
-## 2026-11-06 A floor must be steady
-Trigger: NOISE_FLOOR fired on every fading sound. Fix: require 200 ms of frames near the floor, 20 dB under the peak.
+### L-003 · 2026-11-06 · One sample cannot prove a cut (`read-a-window-at-the-ends`)
+- Trigger: a planted cut tail landed on a zero crossing and passed.
+- Hypothesis: a wave crosses zero hundreds of times a second, so a single sample is often near it by accident.
+- Rule: read a short window at each end, never a single sample.
+- Evidence: planted fault in the calibration set, 2026-11-06.
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-11-06
 
-## 2026-11-06 One sample cannot prove a cut
-Trigger: a planted cut tail landed on a zero crossing and passed. Fix: read a short window at each end.
+### L-004 · 2026-11-06 · Spread a calibration sample over the sounds (`spread-the-sample`)
+- Trigger: `--limit 12` took four sounds only and reported noise detection as 0 of 6. In the same run a pure-Python O(n^2) mean looked like general slowness for 30 minutes.
+- Hypothesis: the files are sorted by name, so the first twelve are takes of the same few sounds.
+- Rule: sample across sounds (`--glob "*_01.flac"`), and profile a slow job before waiting for it.
+- Evidence: calibration run of 2026-11-06.
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-11-06
 
-## 2026-11-06 Spread a calibration sample
-Trigger: `--limit 12` took four sounds only and reported noise detection as 0/6. Fix: `--glob "*_01.flac"` across sounds. A pure-Python O(n^2) mean also hid as slowness for 30 minutes: when a job is slow, profile it before waiting.
+### L-005 · 2026-11-07 · Compare a listening result with chance (`compare-with-chance`)
+- Trigger: different seeds won 3 of 5 blind picks and looked like a finding, but 3 of the 5 clips were different seeds.
+- Hypothesis: the more often an option is on offer, the more often it wins by luck.
+- Rule: write the share of options next to the share of wins.
+- Evidence: layering test of 2026-11-07.
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-11-07
 
-## 2026-11-07 Compare a listen with chance
-Trigger: seeds won 3 of 5 blind picks, which looked like a finding, but seeds were 3 of 5 clips. Fix: state the share of options next to the share of wins.
+### L-006 · 2026-11-07 · Replay the documentation against a real host too (`replay-against-a-real-host`)
+- Trigger: the wiki replay reached a busy ComfyUI and `gen` crashed on one missed poll, a path the offline tests never took.
+- Hypothesis: a stand-in server answers at once and always; a busy one does not.
+- Rule: run documented commands once against a live server; waiting must survive a missed answer (now in `comfy_queue.py`, L-016).
+- Evidence: wiki replay of 2026-11-07; test added the same day.
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-11-07
 
-## 2026-11-07 Replay docs against a real host too
-Trigger: the wiki replay reached a live busy host and `gen` crashed on one missed poll, a path the offline tests never hit. Fix: polling tolerates a miss, with a test.
+### L-007 · 2026-11-07 · What a model already does without this skill (`value-is-in-records`)
+- Trigger: the A/B baseline declined the lightsaber copy, found the clipped take, repaired a seam, wrote a creak with a record and refused an unknown licence without the skill. It dropped `commercial` from a plan 3 times of 3.
+- Hypothesis: a current model knows the craft, and forgets the bookkeeping.
+- Rule: the value lies in records and long projects, not in one-shot tasks. Savings not made yet: a one-call command for layered variations (35 turns with the skill against 13), and a line that says which steps a single sound can skip.
+- Evidence: T-20261107-1.
+- Scope: skill
+- Status: active · helpful 0 · harmful 0 · last_confirmed 2026-11-07
 
-## 2026-11-07 What the model already does without this skill
-Trigger: worth A/B baseline. On these cases it declined the lightsaber copy, found the clipped take, repaired a seam without a dip, wrote a creak with a record and refused to ship an unknown licence. It dropped `commercial` from a plan 3 of 3. Hypothesis: the skill's value is in records and long projects, not in one-shot tasks. Token savings to try, none made yet: (1) move the rights list detail to `references/rights.md`, about 100 tokens, the baseline already declines; (2) a one-call layered-variations command, about 10 turns on hit-layers, where the skill spent 35 turns against 13; (3) stop agents reading references for one-shots, by saying which steps a single sound can skip.
+### L-008 · 2026-11-07 · Prove a grader on the skill's real output (`prove-the-grader`)
+- Trigger: `film-sync` failed 3 of 3 because the checker took a row's `layers` list for the list of sounds; the proof list had no layers.
+- Hypothesis: the proof data was simpler than what the skill writes.
+- Rule: run a checker on one kept output folder before you believe a 0 %.
+- Evidence: evals/check_sfx.py: the shallowest list wins since 2026-11-07.
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-11-07
 
-## 2026-11-07 Prove a grader on the skill's real output
-Trigger: `film-sync` failed 3 of 3 with the skill because the checker took a row's `layers` list for the sound rows. My proof list had two rows with no layers. Fix: shallowest list wins; run a checker on one kept with-arm folder before reading a 0%.
+### L-009 · 2026-11-14 · An FM bell failed the checks, and a plucked string needs a zero-mean start (`zero-mean-preload`)
+- Trigger: an FM bell (carrier 440 Hz, ratio 1.4, falling index 6) read CLICK 75 and END_SILENCE where `modal material=metal` read ok; it was dropped. A delay line filled with noise kept its DC for ever, so the tail sat at -54 dB and flagged NOISE_FLOOR.
+- Hypothesis: a delay line has no loss at 0 Hz; and the click detector takes dense inharmonic partials for a break in the wave.
+- Rule: subtract the mean of the noise that starts a delay line (floor -63 to -68 dB at 82 to 660 Hz). CLICK was tuned on hits, not on dense inharmonic tones, so FM metal may still win by ear.
+- Evidence: readings of 2026-11-14; test of the preload mean.
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-11-14
 
-## 2026-11-08 `sequence --limp` bunched steps instead of spacing them
-Trigger: Lovecraft Zann stair bed. `sequence step_02 step_03 --count 5 --gap 1.45 --jitter 0.12 --limp 0.1 --seed 7` gave events [0.0, 1.413, 1.56, 3.152, 3.295]: every second gap shrank to about 0.15 s, the opposite of "every second gap is this much longer". Without `--limp` (jitter 0.08) the events were even: [0.0, 1.426, 2.928, 4.473, 5.95]. Not yet traced in `sfx.py`; check the limp arithmetic and add a test that the gaps alternate long and short. Also: Mark, 2026-11-07, called the procedural `creak` + `footstep` stair bed "terrible and nothing like creaking", a second listener agreeing with routes.md; SA3 Medium takes replaced it (unheard by the agent). Retire once a test covers limp.
+### L-010 · 2026-11-19 · ffmpeg's afir cuts the reverb tail (`pad-before-afir`)
+- Trigger: `edit --op convolve` gave a file exactly as long as its dry input: `afir` stops when its first input ends.
+- Hypothesis: the filter treats the impulse response as a setting, not as a source with a length of its own.
+- Rule: put `apad=pad_dur=<IR seconds>` before `afir`. The result is longer, so compare energy, not whole-file RMS (that reads about 4 dB low).
+- Evidence: fixed 2026-11-19 with a test.
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-11-19
 
-## 2026-11-14 FM bell failed the checks; Karplus-Strong needed a zero-mean preload
-Trigger: Musimathics build. An FM bell (carrier 440 Hz, ratio 1.4, index 6 decaying) flagged CLICK 75 and END_SILENCE where `modal material=metal` read ok (click 3.7); index 3 still CLICK 23, 880 Hz END_SILENCE only. Not adopted. Candidate for Mark's ears: FM metal may still beat modal by ear, and the CLICK limit was tuned on hits, not dense inharmonic tones. Also: a noise-filled delay line keeps its DC forever, so after `_finish` removes the mean the tail sat at -54 dB and flagged NOISE_FLOOR; subtracting the preload mean fixed it (floor -63 to -68 dB at 82-660 Hz).
+### L-011 · 2026-11-08 · A factor that reads like an amount (`limp-is-a-factor`)
+- Trigger: `sequence --limp 0.1`, meant as 10 percent, put every second step 0.15 s after the one before; `--limp 0` put two steps in the same place. The help text said "this much longer".
+- Hypothesis: 1.03 and 0.03 are both natural ways to say 3 percent longer.
+- Rule: refuse values that only make sense under the other reading, and say the right one in the error. Since 0.32.0 `--limp` accepts 0.5 to 2.
+- Evidence: events [0.0, 1.413, 1.56, 3.152, 3.295], measured again on 2026-12-22; `test_limp_is_a_factor`.
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-12-22
 
-## 2026-11-19 ffmpeg afir cut every convolve tail
-Trigger: books round 6, Wilson's "pad silence before reverb". `edit --op convolve` output was exactly as long as the dry input: afir stops when its first input ends, so the reverb tail was cut. Fix: `apad=pad_dur=<IR seconds>` before afir. A whole-file RMS comparison then reads about 4 dB low because the file is longer; compare energy instead.
+### L-012 · 2026-11-20 · Test a stereo reverb with a tone (`tone-not-noise`)
+- Trigger: a separate noise tail per channel pulled a centred 440 Hz tone 6.5 dB to one side; noise as a test signal averaged the fault away.
+- Hypothesis: noise has energy everywhere, so what one frequency loses another gains.
+- Rule: one mono tail plus an all-pass side signal above 1 kHz. A steady tone above 1 kHz still sits up to 1.7 dB off centre, which no fixed stereo reverb avoids.
+- Evidence: at 16 kHz: 220 and 440 Hz within 0.4 dB in three rooms, 1 kHz 1.7, 2 kHz 1.1, 4 kHz 1.0 dB.
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-11-20
 
-- 2026-12-12 `body-normalises-modes`: `_body` scales each mode to the same peak, so a darker or brighter excitation does not change which modes dominate; the floor's lowest mode wins. To make size or speed audible through the body, pass `tilt` (or weight the mix), do not only filter the excitation. Found on the rolling marble take (listen sfx-contact-2).
+### L-013 · 2026-11-20 · Sync readings need many sharp events (`few-events-no-lag`)
+- Trigger: two real 8.7 s clips read a lag of 249 ms from one pair and 150 ms from two. Camera moves and cuts make motion without sound; beds and music make onsets without motion.
+- Hypothesis: motion energy and sound onsets only describe the same event when something is struck in view.
+- Rule: FEW_EVENTS replaces LATE and EARLY under three matched pairs. Read the counts before the flags. Onsets read about 10 ms early on clean clicks, so -11 ms is in sync.
+- Evidence: first real run of `avsync`, 2026-11-20.
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-11-20
 
-- 2026-12-22 `one-queue-file`: the wait loop of `gen` had learned to survive a missed poll (2026-11-07) but still counted time behind other jobs and gave up at the first missed POST or download. Five sibling plugins had the same loop with other gaps. Queue, wait, upload and download only through `scripts/comfy_queue.py`; its copies and its test file are kept equal, and the stand-in server in that test serves `test_sfx.py` too.
+### L-014 · 2026-12-12 · A resonant body hides the exciter (`body-normalises-modes`)
+- Trigger: a slow and a fast rolling marble sounded alike: `_body` scales each mode to the same peak, so the floor's lowest mode won whatever drove it.
+- Hypothesis: normalizing the modes was meant to keep levels even and also removed the exciter's colour.
+- Rule: to make size or speed audible through a body, pass `tilt` or weight the mix; filtering the excitation is not enough.
+- Evidence: listening page of 2026-12-12.
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-12-12
+
+### L-015 · 2026-11-08 · Procedural creaks do not pass for stairs (`no-synth-creak-on-stairs`)
+- Trigger: two listeners rejected a stair bed made from `synth creak` and `synth footstep`; one called it nothing like creaking.
+- Hypothesis: a creak is stick-slip friction in a large wooden structure; the recipe models one small contact.
+- Rule: for wood creaks use SA3 Medium or a library sound; `synth creak` is a placeholder.
+- Evidence: film stair scene, 2026-11-07; SA3 Medium takes replaced it.
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-11-08
+
+### L-016 · 2026-12-22 · One queue file for all of ComfyUI (`one-queue-file`)
+- Trigger: `gen` had learned to survive a missed poll (L-006) but still counted time behind other jobs and gave up at the first missed upload or download. Five sibling plugins had the same loop with other gaps.
+- Hypothesis: each plugin fixed only the gap that had bitten it.
+- Rule: queue, wait, upload and download only through `scripts/comfy_queue.py`; its copies and its test are kept equal.
+- Evidence: 0.31.1; tests/test_comfy_queue.py.
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-12-22
+
+### L-017 · 2026-12-22 · A default can make a record false (`generated-means-ai`)
+- Trigger: `library --type generated` wrote `ai_generated: false` unless `--ai yes` was given as well, so `ship` left the sound out of the AI disclosure.
+- Hypothesis: the option existed before `--type` did, and its default was never looked at again.
+- Rule: derive a fact from the field that already says it, and refuse the contradiction.
+- Evidence: `test_generated_counts_as_ai_and_a_missing_model_is_named` (0.32.0).
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-12-22
+
+### L-018 · 2026-12-22 · Read a table's caption before you rescale it (`normalized-once`)
+- Trigger: the scores of a paper's table were normalized a second time, and "how many" came out as worse than noise. The caption said that the values were normalized already.
+- Hypothesis: two tables in the paper carry the same rows, one raw and one normalized.
+- Rule: take published values as the caption describes them; when a derived number surprises, check the derivation first.
+- Evidence: GASA, table 3, read for 0.32.0 and corrected before it was written down.
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-12-22
