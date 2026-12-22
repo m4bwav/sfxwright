@@ -63,7 +63,7 @@ class Seeded(unittest.TestCase):
         self.assertTrue(flat["samey"])  # beep has no seeded part: every take is the same
 
     def test_playhead_math(self):
-        self.assertEqual(avclip.VERSION, "0.1.1")
+        self.assertEqual(avclip.VERSION, "0.1.2")
         self.assertEqual(avclip.playhead_x(0.0, 44100, 44100), avclip.X0)
         self.assertIn(avclip.playhead_x(1.0, 44100, 44100), (avclip.X1 - 1, avclip.X1))
 
