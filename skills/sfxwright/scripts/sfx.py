@@ -62,7 +62,7 @@ import sfx_patch as PT  # noqa: E402
 import sfx_daw as DAW  # noqa: E402
 import sfx_fit as FIT  # noqa: E402
 
-VERSION = "0.30.0"
+VERSION = "0.31.0"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")
@@ -1892,6 +1892,74 @@ def _lr(el, er):
     return round(max(-60.0, min(60.0, 10 * math.log10(max(el, 1e-20) / max(er, 1e-20)))), 2)
 
 
+# harvestwright: hn-padluv-poisson https://news.ycombinator.com/item?id=50870160 tier - 2026-12-21
+EVENTS_MAX = 2000
+
+
+def _finite(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _event_range(e, key, default):
+    """A number or a [low, high] pair -> (low, high)."""
+    v = e.get(key)
+    v = default if v is None else v
+    v = [v, v] if _finite(v) else v
+    if not (isinstance(v, list) and len(v) == 2 and all(_finite(x) for x in v) and v[0] <= v[1]):
+        raise Fail("event '%s': %s must be a number or [low, high]" % (e["name"], key))
+    return float(v[0]), float(v[1])
+
+
+def scene_events(plan):
+    """Scatter each entry of plan["events"] as a Poisson process of its own rate: exponential gaps, a fresh file, bearing,
+    distance and level per hit, never the same file twice in a row when there are two or more. Seeded per name, so
+    adding a category leaves the others where they were. Returns (sources, summary)."""
+    out, summary, names = [], [], set()
+    events = plan.get("events")
+    if events is None:
+        return out, summary
+    if not isinstance(events, list):
+        raise Fail("events must be a list")
+    dur = float(plan["duration"])
+    for i, e in enumerate(events):
+        if not isinstance(e, dict):
+            raise Fail("event %d must be an object" % i)
+        e = dict(e, name=str(e.get("name") or "event%d" % i))
+        if e["name"] in names:
+            raise Fail("two events are named '%s'" % e["name"])
+        names.add(e["name"])
+        files, rate, gap = e.get("files"), e.get("rate_per_min"), e.get("min_gap_s") or 0
+        if not (isinstance(files, list) and files and all(isinstance(f, str) and f for f in files)):
+            raise Fail("event '%s' needs files, a list of paths" % e["name"])
+        if not _finite(rate) or rate < 0:
+            raise Fail("event '%s': rate_per_min must be 0 or more" % e["name"])
+        if not _finite(gap) or gap < 0:
+            raise Fail("event '%s': min_gap_s must be 0 or more" % e["name"])
+        t0, t1 = _event_range(e, "active", [0.0, dur])
+        az, el, dist, gain = _event_range(e, "az", [-60, 60]), _event_range(e, "el", 0), _event_range(e, "dist", [4, 20]), _event_range(e, "gain_db", [-4, 0])
+        if dist[0] <= 0:
+            raise Fail("event '%s': dist must be above 0" % e["name"])
+        rng = S.SplitMix(plan.get("seed", 0), "scene", e["name"])
+        t, last, times = t0, None, []
+        t1 = min(t1, dur)
+        while rate > 0:
+            t += -math.log(1.0 - rng.random()) * 60.0 / rate + (gap if times else 0.0)
+            if t >= t1:
+                break
+            if len(out) >= EVENTS_MAX:
+                raise Fail("over %d events; lower rate_per_min or the duration" % EVENTS_MAX)
+            pool = [f for f in files if f != last] or files
+            last = pool[rng.below(len(pool))]
+            src = {"file": last, "active": [t, dur], "keys": [[0, rng.uniform(*az), rng.uniform(*el), rng.uniform(*dist)]],
+                   "gain_db": rng.uniform(*gain)}
+            if e.get("send_db") is not None:
+                src["send_db"] = e["send_db"]
+            out.append(src)
+            times.append(round(t, 3))
+        summary.append({"name": e["name"], "rate_per_min": rate, "count": len(times), "times_s": times})
+    return out, summary
+
+
 def load_scene(path):
     try:
         plan = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -1900,10 +1968,12 @@ def load_scene(path):
     room = plan.setdefault("room", "outdoor")
     if room not in ROOMS:
         raise Fail("room must be one of %s" % ", ".join(ROOMS))
-    if not plan.get("sources"):
-        raise Fail("the plan has no sources")
-    if not isinstance(plan.get("duration"), (int, float)) or plan["duration"] <= 0:
+    if not plan.get("sources") and not plan.get("events"):
+        raise Fail("the plan has no sources and no events")
+    if not _finite(plan.get("duration")) or plan["duration"] <= 0:
         raise Fail("duration (seconds) must be positive")
+    scattered, plan["event_summary"] = scene_events(plan)
+    plan["sources"] = (plan.get("sources") or []) + scattered
     for i, s in enumerate(plan["sources"]):
         if not s.get("file"):
             raise Fail("source %d has no file" % i)
@@ -1917,6 +1987,7 @@ def load_scene(path):
 def cmd_scene(a):
     """Render a scene plan to stereo: per source keyframe interpolation (10 ms steps, ramped per sample), equal-power pan,
     1/d gain, a distance low-pass and a reverb send that does not fall with distance, so far sources read as far.
+    "events" scatters categories of one-shots at their own rates (scene_events).
     "doppler": true (per source or for the plan) adds propagation delay, dist / 343 m/s, read with cubic
     interpolation, so a moving source changes pitch by c/(c-v) coming and c/(c+v) going (Reiss and McPherson ch. 10).
     Idea after AMBIT (arXiv:2610.34415): a structured plan rendered by code; the model itself is not used. Written fresh."""
@@ -1991,7 +2062,7 @@ def cmd_scene(a):
         er = sum(v * v for v in R[b * blk:(b + 1) * blk])
         mix.append({"t": round(b * blk / sr, 2), "lr_db": _lr(el, er), "level_db": round(A.db(math.sqrt((el + er) / 2 / blk)), 2)})
     rep = {"ok": True, "out": a.out, "sr": sr, "seconds": round(n / sr, 3), "room": plan["room"], "rt60_s": rt60,
-           "trim_db": round(A.db(trim), 2), "mix": mix, "sources": per,
+           "trim_db": round(A.db(trim), 2), "mix": mix, "sources": per, "events": plan["event_summary"],
            "note": "lr_db above 0 is left; stereo cannot place front against back (az 0 and 180 both read centre). RT60 bands from arXiv:2610.34415"}
     if a.report:
         Path(a.report).write_text(json.dumps(rep, indent=1), encoding="utf-8")
@@ -2721,7 +2792,7 @@ def build_parser():
     c.add_argument("--max-lag", type=float, default=0.5, dest="max_lag", help="largest offset in seconds counted toward the lag")
     c.add_argument("--json", action="store_true", help="accepted for symmetry; output is always JSON")
     c = add("scene", cmd_scene)
-    c.add_argument("--plan", required=True, help="scene.json: duration, room, sources with file, keys [t, az, el, dist], gain_db")
+    c.add_argument("--plan", required=True, help="scene.json: duration, room, sources with file, keys [t, az, el, dist], gain_db; events with name, files, rate_per_min")
     c.add_argument("--out", required=True)
     c.add_argument("--report", help="also write the report JSON here")
     c.add_argument("--sr", type=int, default=48000)
