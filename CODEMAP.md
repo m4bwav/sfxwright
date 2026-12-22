@@ -10,6 +10,7 @@
 | `skills/sfxwright/scripts/sfx_fit.py` | `fit`: sample to sfxwright-patch (measure, try shapes, score with compare) |
 | `skills/sfxwright/scripts/sfx_daw.py` | `daw`: find Audacity/LMMS/Ardour, write .lof, labels, .mmp, BWF bext |
 | `skills/sfxwright/scripts/sfx_patch.py` | sfxwright-patch JSON: validate, upgrade, render, randomize, ear check; source/effect registry |
+| `skills/sfxwright/scripts/sfx_voices.py` | `voices`: play-call log against a voice pool, priorities, per-sound limits |
 | `skills/sfxwright/schema/`, `skills/sfxwright/patches/` | patch JSON Schema; starter patches |
 | `scripts/calibrate.py` | planted-fault calibration on real audio |
 | `scripts/budget.py` | size budget |

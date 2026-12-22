@@ -25,7 +25,7 @@ Read `evergreen.json`. If `contradiction` is set or today is on or after `next_d
 
 ## Step 2: plan
 
-`SFX init sounds.json --project NAME --use game --commercial yes`, then `SFX add` per sound. A film cut, game design or plain description all end here: [references/plan.md](references/plan.md). For anything with axes (surface, force, size), run `SFX plan --axis surface=6 --axis force=3 --variations 4 --budget 100` before committing to files. Format: [references/format.md](references/format.md).
+`SFX init sounds.json --project NAME --use game --commercial yes`, then `SFX add` per sound. A film cut, game design or plain description all end here: [references/plan.md](references/plan.md). For anything with axes (surface, force, size), run `SFX plan --axis surface=6 --axis force=3 --variations 4 --budget 100` before committing to files. For a busy game, `SFX voices sounds.json --log calls.csv --pool 32` shows which sounds a full voice pool drops. Format: [references/format.md](references/format.md).
 
 ## Step 3: pick the route
 
