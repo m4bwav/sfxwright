@@ -76,7 +76,12 @@ class Voices(Base):
     def test_no_priority_is_said(self):
         _, res = self.go([sound("a")], [(0, "a")], "--pool", 1)
         self.assertIn("NO_PRIORITY: counted as 50: a", res["flags"])
+        self.assertIsNone(res["pool_to_keep_protected"])  # nothing in the log is protected, so no size is claimed
         self.assertEqual(self.go([sound("a", priority=0)], [(0, "a")], "--pool", 1)[1]["flags"], [])
+
+    def test_a_log_in_milliseconds_is_questioned(self):
+        _, res = self.go([sound("a", priority=50)], [(0, "a"), (90500, "a")], "--pool", 1)
+        self.assertIn("LONG_LOG", res["flags"][0])
 
     def test_the_two_pool_sizes_are_exact(self):
         rng = random.Random(5)
@@ -85,7 +90,7 @@ class Voices(Base):
             log = sorted((round(rng.uniform(0, 5), 3), rng.choice(s)["id"], None) for _ in range(60))
             for steal in ("oldest", "newest"):
                 first = V.report(s, log, 1, steal)
-                for size, keep in ((first["pool_to_lose_nothing"], 0), (first["pool_to_keep_protected"], 80)):
+                for size, keep in ((first["pool_to_lose_nothing"], 0), (first["pool_to_keep_protected"] or 0, 80)):
                     lost = [sum(r["lost_to_pool"] for r in V.report(s, log, n, steal)["sounds"] if r["priority"] >= keep) for n in (max(size, 1), max(size - 1, 1))]
                     self.assertEqual(lost[0], 0)
                     if size > 1:
@@ -105,5 +110,8 @@ class Voices(Base):
         self.bad(a, ok, "--pool", "--pool", 0)
         self.bad(a, ok, "--protect", "--pool", 1, "--protect", "nan")
         self.bad(a, ok, "--protect", "--pool", 1, "--protect", 101)
+        self.bad([sound("a", playback="x")], ok, "playback")
+        (self.d / "calls.csv").write_bytes("t,id\n0,a\n".encode("utf-16"))
+        self.assertIn("UTF-8", run("voices", self.d / "sounds.json", "--log", self.d / "calls.csv", "--pool", 1)[1]["error"])
         code, res = run("voices", self.d / "sounds.json", "--log", self.d / "none.csv", "--pool", 1)
         self.assertEqual((code, "no log" in res["error"]), (1, True))

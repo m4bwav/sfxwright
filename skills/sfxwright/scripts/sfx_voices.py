@@ -49,8 +49,10 @@ def priority_of(s):
 
 def cap_of(s):
     """The sound's own voice limit: the smaller of max_instances and playback.max_voices, or None."""
-    caps = []
-    for name, v in (("max_instances", s.get("max_instances")), ("max_voices", (s.get("playback") or {}).get("max_voices"))):
+    caps, pb = [], s.get("playback") or {}
+    if not isinstance(pb, dict):
+        raise VoiceError("%s: playback must be an object, got %r" % (s.get("id"), pb))
+    for name, v in (("max_instances", s.get("max_instances")), ("max_voices", pb.get("max_voices"))):
         if v is None:
             continue
         if isinstance(v, bool) or not isinstance(v, int) or v < 1:
@@ -61,8 +63,11 @@ def cap_of(s):
 
 def read_log(path):
     """[(t, id, dur or None)] in time order; calls at one time keep the order of the file."""
-    with open(path, encoding="utf-8-sig", newline="") as f:
-        rows = [r for r in csv.reader(f) if any(c.strip() for c in r)]
+    try:
+        with open(path, encoding="utf-8-sig", newline="") as f:
+            rows = [r for r in csv.reader(f) if any(c.strip() for c in r)]
+    except UnicodeDecodeError:
+        raise VoiceError("the log is not UTF-8 text; save it again as UTF-8") from None
     head = [c.strip().lower() for c in rows[0]] if rows else []
     if "t" not in head or "id" not in head or set(head) - {"t", "id", "dur"} or len(set(head)) != len(head):
         raise VoiceError("the log needs a first line with the columns t,id or t,id,dur; got %s" % (",".join(head) or "an empty file"))
@@ -170,7 +175,9 @@ def report(sound_list, log, pool, steal="oldest", protect=80.0):
         flags.append("NO_PRIORITY: counted as %g: %s" % (UNSET, ", ".join(unset)))
     if held:
         flags.append("HELD: loops with no dur in the log play to its end: " + ", ".join(held))
+    if log[-1][0] > 3600:
+        flags.append("LONG_LOG: the last call is at %g s; if the game writes milliseconds, divide by 1000, or nothing overlaps" % log[-1][0])
     rows.sort(key=lambda r: (-r["lost_to_pool"], -r["priority"], r["id"]))
     return {"ok": True, "pool": pool, "steal": steal, "calls": len(calls), "peak_voices": peak, "pool_to_lose_nothing": need,
-            "pool_to_keep_protected": need_protected, "protect": protect, "sounds": rows, "flags": flags,
+            "pool_to_keep_protected": need_protected or None, "protect": protect, "sounds": rows, "flags": flags,
             "note": "a model of the pool, not the engine: no distance culling, no virtual voices, no limit per game object"}
