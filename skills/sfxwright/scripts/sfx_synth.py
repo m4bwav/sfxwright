@@ -1679,7 +1679,7 @@ def _droid_chatter(n, sr, rng, rate, lo, hi, glide):
     f_to, f_step, l_to, l_step = logf, 0.0, 0.0, 0.0
     tick, left = base, 0
     freqs, levels = [], []
-    for _ in range(n):
+    for i in range(n):
         if left <= 0:
             if rng.random() < 1 / 3:
                 tick = base * rng.choice((0.5, 1.0))  # the clock itself changes its mind
@@ -1688,7 +1688,8 @@ def _droid_chatter(n, sr, rng, rate, lo, hi, glide):
             f_step = (f_to - logf) / (sr * (base if rng.random() < glide else snap))
             # a slide aims a full beat ahead, so a half-length tick cuts it off: the unfinished word
             if rng.random() < 0.5 or level < 0.05:
-                l_to = rng.choice((0.0, 0.6, 1.0)) if freqs else 1.0  # speak at once, pause later
+                pause = i > 0 and n - i > 3 * base * sr  # speak at once and up to the end; pause only in between
+                l_to = rng.choice((0.0, 0.6, 1.0)) if pause else 1.0
                 l_step = (l_to - level) / (sr * (base if rng.random() < 0.5 else snap))
         left -= 1
         logf = min(f_to, logf + f_step) if f_step > 0 else max(f_to, logf + f_step)
@@ -1699,30 +1700,33 @@ def _droid_chatter(n, sr, rng, rate, lo, hi, glide):
 
 
 def _droid_readout(n, sr, rng, rate, lo, hi):
-    """One slow ramp sampled each time a faster one wraps: a pitch pattern that repeats, or creeps when the two rates do not divide."""
-    slow = rate / rng.choice((2.5, 3.0, 4.0, 5.0, 5.2))
+    """One slow ramp sampled each time a faster one wraps. Whole steps and whole ramps fit the length, so the pitch pattern closes on the end."""
+    steps = max(1, round(n / sr * rate))
+    turns = max(1, round(steps / rng.choice((2.5, 3.0, 4.0, 5.0, 5.2))))
     start = rng.random()
     span = math.log(hi / lo)
     smooth = 1 - math.exp(-1 / (0.002 * sr))
+    each = n / steps / sr
     logf = None
     freqs, levels = [], []
     for i in range(n):
-        beat = i * rate / sr
+        beat = i * steps / n
         k = int(beat)
-        held = (start + k * slow / rate) % 1.0  # the slow ramp, as it stood when the fast one last wrapped
+        held = (start + k * turns / steps) % 1.0  # the slow ramp, as it stood when the fast one last wrapped
         target = math.log(lo) + held * span
         logf = target if logf is None else logf + smooth * (target - logf)
-        into, to_go = (beat - k) / rate, (1 - (beat - k)) / rate
+        into, to_go = (beat - k) * each, (1 - (beat - k)) * each
         freqs.append(math.exp(logf))
         levels.append(max(0.0, min(1.0, into / 0.003, to_go / 0.006)))
     return freqs, levels
 
 
-def droid(sr, rng, seconds=2.0, kind="chatter", rate=8.0, lo=300.0, hi=3500.0, glide=0.5, voice=0.5):
-    """Wordless machine talk from a sine: kind=chatter (a droid's babble) or readout (a computer's looping tones); rate steps a second, lo and hi Hz, glide 0-1 share of slides, voice 0-1 throat.
+def droid(sr, rng, seconds=2.0, kind="chatter", rate=8.0, lo=300.0, hi=3500.0, glide=None, voice=0.5):
+    """Wordless machine talk from a sine: kind=chatter (a droid's babble) or readout (a computer's looping tones); rate steps a second, lo and hi Hz, glide 0-1 share of slides (chatter only, 0.5), voice 0-1 throat.
 
     voice multiplies the sine by a synthetic throat (buzz below 250 Hz in syllables), the ring modulation that makes
-    it sound alive. After Sound Codex's Pure Data tutorials, which credit Farnell, Designing Sound.
+    it sound alive. A readout's pitch pattern closes on the end of the file, so it loops; rate moves to the nearest whole
+    number of steps in the length. After Sound Codex's Pure Data tutorials, which credit Farnell, Designing Sound.
     """
     if kind not in DROIDS:
         raise ValueError("kind must be " + " or ".join(DROIDS))
@@ -1734,6 +1738,9 @@ def droid(sr, rng, seconds=2.0, kind="chatter", rate=8.0, lo=300.0, hi=3500.0, g
         raise ValueError("lo and hi must be 50 to 8000 Hz, lo below hi")
     if hi > 0.45 * sr:
         raise ValueError("hi must stay under 0.45 x the sample rate")
+    if kind == "readout" and glide is not None:
+        raise ValueError("glide is for kind=chatter; a readout only steps")
+    glide = 0.5 if glide is None else glide
     if not (0 <= glide <= 1 and 0 <= voice <= 1):
         raise ValueError("glide and voice must be 0 to 1")
     n = int(seconds * sr)
@@ -1756,7 +1763,8 @@ def droid(sr, rng, seconds=2.0, kind="chatter", rate=8.0, lo=300.0, hi=3500.0, g
     for f, a, t in zip(freqs, levels, throat):
         ph += f / sr
         out.append(math.sin(2 * math.pi * ph) * a * t)
-    return _finish(out, sr, fade_ms=10, attack_ms=2)
+    out = _finish(out, sr, fade_ms=10, attack_ms=2)
+    return out + [0.0] * (n - len(out))  # _finish trims quiet ends; the asked length stays
 
 
 RECIPES = {"shaker": shaker, "modal": modal, "footstep": footstep, "click": click, "switch": switch, "beep": beep, "wind": wind,
@@ -1852,11 +1860,6 @@ ASK_RULES = [
      {"crunch": {"onion": 0.8, "onions": 0.8, "carrot": 0.9, "carrots": 0.9, "celery": 1.0, "lettuce": 1.0, "cabbage": 1.0,
                  "herbs": 0.3, "bread": 0.5, "meat": 0.2},
       "interval": {"fast": 0.18, "quick": 0.2, "quickly": 0.2, "slow": 0.7, "slowly": 0.7}}),
-    # droid comes late: on a tie the body part or tool wins ("robot punch", "robot arm motor"); talk words lift it over a plain beep
-    ("droid", {"droid", "droids", "robot", "robots", "robotic", "readout", "telemetry"}, {},
-     {"kind": {"readout": "readout", "telemetry": "readout", "beep": "chatter", "beeps": "chatter", "beeping": "chatter",
-               "voice": "chatter", "talk": "chatter", "talking": "chatter", "chatter": "chatter", "chattering": "chatter"},
-      "rate": {"excited": 14.0, "frantic": 14.0, "fast": 14.0, "angry": 12.0, "sad": 4.0, "sleepy": 3.0, "slow": 4.0}}),
     ("modal", {"hit", "knock", "clink", "clang", "strike", "tap", "chime", "ding", "bonk"}, {},
      {"material": {w: w for w in MATERIALS}}),
 ]
@@ -1864,6 +1867,69 @@ ASK_RULES = [
 ASK_CANNOT = {"splinter", "tear", "tearing", "rip", "ripping"}
 # Words for a noise that any machine makes. Alone they name a recipe, but they are no evidence against a named source.
 ASK_LOOSE = {"hum", "humming"}
+
+
+# Robot words are only a name: "robot door opening" is a door. So droid is asked for by name plus a sound of its kind, or by
+# nothing but the name and a mood or the word sound; every token not listed here counts as unknown.
+ROBOTS = {"robot", "robots", "robotic", "droid", "droids", "bot", "bots", "cyborg", "cyborgs", "android", "androids"}
+ROBOT_TALK = re.compile(r"(chatter|babbl|jabber|gibber|gibberish|mumbl|mutter|grumbl|warbl|burbl|gurgl|chirp|chirrup|twitter|trill|whistl|beep|bleep|"
+                        r"bloop|blip|boop|argu|bicker|chitchat|wordless)(e|s|es|ed|ing|y)?")
+ROBOT_VOICE = {"voice", "voices", "language", "talk", "talks", "talking"}  # may well mean speech: every other word must be known
+ROBOT_SPEECH = re.compile(r"sa(y|ys|ying|id)|sp(eaks?|eaking|oken|eech)|tts|words?|sentences?|dialogue|announc\w*|narrat\w*|recit\w*|"
+                          r"tell(s|ing)?|read(s|ing)?|count(s|ing)?|sing(s|ing)?|voiceover|asks?|asking")
+ROBOT_MOODS = {"excited": 14.0, "excitedly": 14.0, "frantic": 14.0, "panicked": 14.0, "fast": 14.0, "angry": 12.0, "angrily": 12.0,
+               "nervous": 12.0, "happy": 10.0, "happily": 10.0, "sad": 4.0, "sadly": 4.0, "slow": 4.0, "slowly": 4.0, "sleepy": 3.0}
+MACHINES = {"computer", "computers", "mainframe", "supercomputer", "console", "probe"}
+MACHINE_TALK = re.compile(r"readouts?|telemetry|tones|(beep|bleep|bloop|blip)(s|ing)|chatter(ing)?|thinking|processing|calculating|computing")
+ROBOT_FEEL = set("cute friendly curious scared frightened lonely confused bored calm sound sounds sfx noise noises".split()) | set(ROBOT_MOODS) | ROBOT_VOICE
+ROBOT_KNOWN = set("a an the of from by in on at to for and with its it itself this that my some is are little small tiny big huge loud "
+                  "quiet soft short long quick old new vintage retro futuristic scifi sci fi alien "
+                  "space spaceship starship ship bridge terminal helper sidekick companion pet style type like effect effects game loop looping data wordless "
+                  "electronic digital blinking busy".split()) | (ROBOT_FEEL - ROBOT_VOICE)
+
+
+def _ask_droid(low):
+    """(params, matched words) when the words ask for robot babble or computer tones, else None."""
+    low = re.sub(r"\b(without|with no|no)( any)? words\b", "wordless", low)
+    low = re.sub(r"\bread[\s-]outs?\b", "readout", low)
+    toks = re.findall(r"[a-z0-9]+", re.sub(r"\bcontrol panel\b", "console", low))
+    if any(ROBOT_SPEECH.fullmatch(t) for t in toks):
+        return None
+    talk = [bool(ROBOT_TALK.fullmatch(t)) for t in toks]
+    fits = [t in ROBOT_KNOWN for t in toks]
+    near = [f or t in ROBOT_VOICE for f, t in zip(fits, toks)]  # "robot voice, wordless"
+
+    def reach(i, wanted):
+        """Index of the first wanted word after i with only known words between, else None."""
+        for j in range(i + 1, len(toks)):
+            if wanted(j):
+                return j
+            if not near[j]:
+                return None
+
+    rate = next(({"rate": ROBOT_MOODS[t]} for t in toks if t in ROBOT_MOODS), {})
+    for i, t in enumerate(toks):
+        if t in ROBOTS and not (i and toks[i - 1] in ("no", "not", "without")):
+            j = reach(i, lambda j: talk[j])
+            if j is not None:
+                return dict(rate, kind="chatter"), {t, toks[j]}
+        if talk[i] and toks[i + 1:i + 2] and toks[i + 1] in ("of", "from", "by"):
+            j = reach(i + 1, lambda j: toks[j] in ROBOTS)
+            if j is not None and all(fits[j + 1:j + 2]):
+                return dict(rate, kind="chatter"), {t, toks[j]}
+        if talk[i] and t.endswith("ing") and toks[i + 1:i + 2] and toks[i + 1] in ROBOTS and all(fits[i + 2:i + 3]):
+            return dict(rate, kind="chatter"), {t, toks[i + 1]}  # "a beeping robot", not "a whistling robot kettle"
+    names = [t for t in toks if t in ROBOTS]
+    feel = set(toks) & ROBOT_FEEL
+    if names and feel and names[0][:7] != "android" and all(f or t in ROBOTS for f, t in zip(near, toks)):
+        return dict(rate, kind="chatter"), {names[0]} | feel
+    for i, t in enumerate(toks):
+        j = reach(i, lambda j: MACHINE_TALK.fullmatch(toks[j])) if t in MACHINES else i if t in ("readout", "readouts", "telemetry") else None
+        alone = t not in MACHINES  # "telemetry" with no machine named: nothing else may be unknown
+        if j is not None and (all(f or MACHINE_TALK.fullmatch(u) or u in MACHINES for f, u in zip(fits, toks)) if alone
+                              else all(f or MACHINE_TALK.fullmatch(u) for f, u in zip(fits[j + 1:j + 2], toks[j + 1:j + 2]))):
+            return dict(rate, kind="readout"), {t, toks[j]}
+    return None
 
 
 def ask(words):
@@ -1881,8 +1947,6 @@ def ask(words):
     low = re.sub(r"\bhi[\s-]*hats?\b", "hihat", low)
     low = re.sub(r"\bopen(ed)?[\s-]*hihat\b", "openhat", low)
     low = re.sub(r"\b(church|hand)[\s-]*bells?\b", r"\1bell", low)
-    low = re.sub(r"\bcomputers?[\s-]+(readouts?|chatter|chattering|beeps?|beeping|bleeps?|bleeping|thinking|talking)\b", "readout", low)
-    low = re.sub(r"\bread[\s-]outs?\b|\breadouts\b", "readout", low)
     toks = re.findall(r"[a-z0-9]+", low)
     toks = [t[:-1] if t.endswith("s") and t[:-1] in MATERIALS else t for t in toks]
     tset = set(toks)
@@ -1905,6 +1969,10 @@ def ask(words):
         if hit and (best is None or score > best[0]):
             best = (score, recipe, chosen, sorted(set(used)))
     blocked = sorted(tset & ASK_CANNOT)
+    droid_pick = None if blocked else _ask_droid(low)
+    # another recipe keeps the request unless all it saw was the robot's own beep, chirp or blip
+    if droid_pick and (not best or all(t in droid_pick[1] or ROBOT_TALK.fullmatch(t) for t in best[3])):
+        return {"ok": True, "recipe": "droid", "params": droid_pick[0], "matched": sorted(droid_pick[1])}
     if blocked:
         nearest = None
         if best:

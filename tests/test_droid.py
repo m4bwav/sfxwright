@@ -53,6 +53,15 @@ class Chatter(unittest.TestCase):
             self.assertGreaterEqual(min(a), 0.0)
             self.assertLessEqual(max(a), 1.0)
 
+    def test_keeps_the_asked_length(self):
+        # A closing pause used to be trimmed off: rate 1, seed 36 gave 1.006 s of 2.
+        for rate, seeds in ((1.0, (36, 1, 2)), (4.0, range(1, 9)), (8.0, range(1, 9))):
+            for seed in seeds:
+                x = S.render("droid", sr=8000, seed=seed, rate=rate)
+                self.assertEqual(len(x), 16000, (rate, seed))
+                self.assertGreater(max(abs(v) for v in x[-400:]), 0.05, (rate, seed))  # sounding, not padded
+        self.assertEqual(len(S.render("droid", sr=8000, seed=3, kind="readout", seconds=1.7)), 13600)
+
     def test_speaks_at_once(self):
         for seed in range(1, 9):
             x = S.droid(SR, random.Random(seed), voice=0.0)
@@ -65,6 +74,22 @@ class Readout(unittest.TestCase):
         for k in range(1, 9):  # each fifth of a second holds one pitch
             first, second = crossing_hz(x, k / 5 + 0.02, k / 5 + 0.1), crossing_hz(x, k / 5 + 0.1, k / 5 + 0.18)
             self.assertAlmostEqual(first, second, delta=0.03 * first, msg=k)
+
+    def test_pattern_closes_on_the_end(self):
+        """The step after the last one would be the first again, at lengths and rates that do not divide too."""
+        for seconds, rate in ((1.0, 8.0), (2.0, 8.0), (4.0, 8.0), (2.0, 5.0), (1.7, 7.3), (0.2, 30.0)):
+            n, steps = int(seconds * SR), round(seconds * rate)
+            for seed in range(1, 9):
+                f, _ = S._droid_readout(n, SR, random.Random(seed), rate, 300.0, 3000.0)
+                at = [math.log(f[int((k + 0.9) * n / steps)] / 300.0, 10) for k in range(steps)]
+                self.assertGreater(max(at) - min(at), 0.1, (seconds, rate, seed))
+                turns = sum((b - a) % 1.0 for a, b in zip(at, at[1:] + at[:1]))
+                self.assertAlmostEqual((at[0] - at[-1]) % 1.0, (at[1] - at[0]) % 1.0, places=2, msg=(seconds, rate, seed))
+                self.assertAlmostEqual(turns, round(turns), places=2)
+
+    def test_glide_refused(self):
+        with self.assertRaises(ValueError):
+            S.droid(SR, random.Random(1), kind="readout", glide=0.9)
 
     def test_pattern_repeats(self):
         class Four(random.Random):  # the 4:1 pattern
@@ -120,14 +145,27 @@ class Ask(unittest.TestCase):
     def test_robot_words(self):
         # Before: "no recipe fits these words", or one plain beep.
         for words, kind in (("droid talking", "chatter"), ("a robot chattering", "chatter"), ("computer readout", "readout"),
-                            ("robot beeping", "chatter"), ("computer read-outs", "readout")):
+                            ("robot beeping", "chatter"), ("computer read-outs", "readout"), ("android chatter", "chatter"),
+                            ("retro computer data tones loop", "readout"), ("robot voice without words", "chatter"),
+                            ("little astromech style robot chirping happily", "chatter"), ("beeps from a tiny robot", "chatter"),
+                            ("a beeping robot", "chatter")):
             r = S.ask(words)
             self.assertEqual((r.get("recipe"), r.get("params", {}).get("kind")), ("droid", kind), words)
-        self.assertEqual(S.ask("sad robot")["params"], {"rate": 4.0})
+        self.assertEqual(S.ask("sad robot")["params"], {"rate": 4.0, "kind": "chatter"})
+
+    def test_robot_is_only_a_name(self):
+        """Speech and robot actions are refused, as before droid; so is the bare word."""
+        for words in ("a robot saying hello", "robot voice says warning intruder", "text to speech robot voice", "maintenance droid says yes",
+                      "robot exploding", "robot door opening", "robot vacuum cleaner", "robot powering down", "robot voice: please stand clear",
+                      "robot talking about the weather", "people chattering at a robot exhibition", "chirps from an android phone",
+                      "telemetry antenna rotating", "whistling robot kettle", "computer data center hum and robot", "robot", "without robot beeps", ""):
+            self.assertNotEqual(S.ask(words).get("recipe"), "droid", words)
+        self.assertEqual(S.ask("robot tearing metal")["cannot"], ["tearing"])
 
     def test_the_named_thing_wins(self):
         for words, recipe in (("robot footsteps on metal", "footstep"), ("robot arm servo motor", "motor"), ("robot punch", "impact"),
-                              ("computer mouse click", "click"), ("computer fan hum", "motor"), ("android phone notification", "beep")):
+                              ("computer mouse click", "click"), ("computer fan hum", "motor"), ("android phone notification", "beep"),
+                              ("robot cricket chirping", "cricket"), ("robot laser beeping", "retro"), ("computer beep", "beep")):
             self.assertEqual(S.ask(words).get("recipe"), recipe, words)
         for words in ("computer keyboard typing", "crowd chatter in a cafe", "teeth chattering"):
             self.assertFalse(S.ask(words)["ok"], words)
