@@ -127,6 +127,16 @@ class Metal(unittest.TestCase):
         share = [power(s, 220) / (sum(v * v for v in s) * len(s)) for s in (early, late)]
         self.assertGreater(share[1], 2 * share[0])
 
+    def test_bell_hum_carries_the_end_of_the_note(self):
+        # Reid: the sub-harmonic an octave down dominates the bell's final moments. Share of the energy at hz/2, from
+        # 70% of the note to the start of the fade; a steady sine alone reads 1.
+        for sr, hz, decay in ((22050, 110.0, 0.3), (22050, 440.0, 1.0), (22050, 1760.0, 2.0), (44100, 440.0, 0.2), (48000, 880.0, 0.5)):
+            for seed in (1, 2):
+                x = S.drum(sr, random.Random(seed), kind="bell", hz=hz, decay=decay)
+                s = x[int(0.7 * len(x)):int(0.86 * len(x))]
+                hum = 2 * power(s, hz / 2 * SR / sr) / (len(s) * sum(v * v for v in s))
+                self.assertGreater(hum, 0.5, (sr, hz, decay, seed))
+
 
 class Timpani(unittest.TestCase):
     # Reid's kettle drum: principal 1,1 mode with overtones near 1.5, 1.99 and 2.44 x the principal, amplitudes about

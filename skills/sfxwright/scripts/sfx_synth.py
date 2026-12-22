@@ -1535,11 +1535,12 @@ def drum(sr, rng, kind="kick", hz=None, decay=1.0, velocity=0.7):
     for i in range(m):  # the strike: two-operator FM, gone in a few tens of ms
         t = i / sr
         out[i] += 0.6 * (0.4 + v) * math.sin(2 * math.pi * hz * 5.43 * t + 4 * math.sin(2 * math.pi * hz * 7.11 * t)) * math.exp(-t / 0.03)
-    for f in (hz / 2, hz * 1.003):  # hum: two sines an octave apart, a little off, slow in and slow out
+    # hum: two sines an octave apart, a little off, slow in; the lower outlives the body (1.4) and carries the end
+    for f, tau in ((hz / 2, 2.8), (hz * 1.003, 1.2)):
         w = 2 * math.pi * f / sr
         for i in range(n):
             t = i / sr
-            out[i] += 0.3 * math.sin(w * i) * (1 - math.exp(-t / 0.3)) * math.exp(-t / (1.2 * decay))
+            out[i] += 0.3 * math.sin(w * i) * (1 - math.exp(-t / 0.3)) * math.exp(-t / (tau * decay))
     return _finish(out, sr, fade_ms=700 * decay, attack_ms=1.0)  # a long fade: the hum dies away
 # harvestwright: tsugi-procedural-foley https://tsugi-studio.com/blog/2022/05/24/procedural-foley-sound-design-1/ tier - 2026-12-15
 # Kitchen foley (cloth, room tone, chopping), written fresh from our notes on Tsugi's two-part GameSynth breakdown
