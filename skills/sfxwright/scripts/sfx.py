@@ -50,7 +50,6 @@ import struct
 import sys
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 import zlib
 from pathlib import Path
@@ -62,7 +61,7 @@ import sfx_patch as PT  # noqa: E402
 import sfx_daw as DAW  # noqa: E402
 import sfx_fit as FIT  # noqa: E402
 
-VERSION = "0.31.0"
+VERSION = "0.31.1"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")
@@ -442,6 +441,7 @@ def build_prompt(route, prompt, seconds, batch, seed, prefix, save_advanced=True
 
 
 def cmd_gen(a):
+    import comfy_queue as cq
     hosts = [p for p in (probe_host(h) for h in comfy_hosts(a.host)) if p]
     candidates = [(p, r) for p in hosts for r in p["routes"] if r["ready"] and (not a.model or a.model in r["ckpt"])]
     if not candidates:
@@ -456,38 +456,19 @@ def cmd_gen(a):
     tag = hashlib.sha1(("%s%s%s" % (a.prompt, a.seed, time.time())).encode()).hexdigest()[:8]
     wf, text = build_prompt(route, a.prompt, a.seconds, a.takes, a.seed, "audio/sfxwright_%s" % tag, host["save_advanced"])
     try:
-        pid = http_json(host["host"] + "/prompt", {"prompt": wf}, timeout=120)["prompt_id"]
-    except (urllib.error.URLError, OSError, ValueError, KeyError) as e:
-        raise Fail("ComfyUI refused or dropped the prompt: %s" % e)
-    deadline = time.time() + a.timeout
-    entry = None
-    while time.time() < deadline:
-        try:
-            h = http_json(host["host"] + "/history/" + pid)
-        except (urllib.error.URLError, OSError, ValueError):  # a busy host can miss one poll; the render is still going
-            time.sleep(2)
-            continue
-        if pid in h:
-            entry = h[pid]
-            break
-        time.sleep(2)
-    if not entry:
-        raise Fail("timed out waiting for ComfyUI; prompt %s may still finish" % pid)
-    if entry.get("status", {}).get("status_str") == "error":
-        raise Fail("ComfyUI error: %s" % json.dumps(entry["status"].get("messages", []))[-600:])
+        entry = cq.run(host["host"], wf, a.timeout, "sfxwright")
+        sounds = [(f, cq.fetch(host["host"], f)) for f in cq.files(entry)]
+    except cq.QueueError as e:
+        raise Fail(str(e))
     outdir = Path(a.out)
     outdir.mkdir(parents=True, exist_ok=True)
     files = []
-    for node in entry.get("outputs", {}).values():
-        for f in node.get("audio", []):
-            q = urllib.parse.urlencode({"filename": f["filename"], "subfolder": f.get("subfolder", ""), "type": f.get("type", "output")})
-            with urllib.request.urlopen(host["host"] + "/view?" + q, timeout=120) as r:
-                data = r.read()
-            dest = outdir / ("%s_%02d%s" % (a.name, len(files) + 1, Path(f["filename"]).suffix))
-            dest.write_bytes(data)
-            write_side(dest, {"type": "generated", "model": route["ckpt"], "licence": route["licence"], "prompt": text, "seed": a.seed, "batch_index": len(files),
-                              "settings": {k: wf["6"]["inputs"][k] for k in ("steps", "cfg", "sampler_name", "scheduler")}, "seconds": a.seconds, "date": today(), "ai_generated": True})
-            files.append(str(dest))
+    for f, data in sounds:
+        dest = outdir / ("%s_%02d%s" % (a.name, len(files) + 1, Path(f["filename"]).suffix))
+        dest.write_bytes(data)
+        write_side(dest, {"type": "generated", "model": route["ckpt"], "licence": route["licence"], "prompt": text, "seed": a.seed, "batch_index": len(files),
+                          "settings": {k: wf["6"]["inputs"][k] for k in ("steps", "cfg", "sampler_name", "scheduler")}, "seconds": a.seconds, "date": today(), "ai_generated": True})
+        files.append(str(dest))
     res = {"ok": True, "model": route["ckpt"], "licence": route["licence"], "files": files, "seed": a.seed}
     if a.seconds < 1:
         res["note"] = "the model's minimum is 1 s; trim with `edit --op tidy`"

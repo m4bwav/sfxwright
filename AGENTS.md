@@ -9,6 +9,7 @@ sfxwright: one skill, `skills/sfxwright/`. SKILL.md holds the workflow, `referen
 ## Rules
 
 - Scripts: standard library only, Python 3.9+, UTF-8, LF. ffmpeg stays optional. Every change gets a test. Run `python -m unittest discover -s tests`.
+- `skills/sfxwright/scripts/comfy_queue.py` and `tests/test_comfy_queue.py` are the same files in brandwright, fractalwright, logowright, musicwright and polywright. Change them in all six, and never write a second loop around `/prompt` and `/history`.
 - `sounds.json` is the contract with other plugins. Change it only with a schema bump. Plugins read the file and never import each other.
 - This repo is public. No private names, hostnames, paths or lab audio. Audio only with clear rights. No book text; recipes are written fresh from notes.
 - No copies of sounds from named films and no famous sound marks, in prompts, evals or samples.
