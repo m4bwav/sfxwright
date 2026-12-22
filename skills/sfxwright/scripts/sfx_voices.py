@@ -11,6 +11,8 @@ import math
 
 WORDS = {"high": 80.0, "medium": 50.0, "low": 20.0}
 UNSET = 50.0
+KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")  # the same as in sfx.py
+LARGEST = 1e9  # seconds; far past any game session, and small enough to count in microseconds
 FOREVER = float("inf")
 
 
@@ -18,17 +20,40 @@ class VoiceError(ValueError):
     pass
 
 
+def shown(value):
+    text = repr(value)
+    return text if len(text) <= 60 else text[:57] + "..."
+
+
 def number(value, what):
-    """A finite number, or an error that names the place. True and False are not numbers here."""
+    """A finite number of ordinary size, or an error that names the place. True and False are not numbers here."""
     try:
-        if isinstance(value, bool):
+        if isinstance(value, bool) or "_" in str(value):
             raise ValueError
         x = float(value)
         if not math.isfinite(x):
             raise ValueError
+    except OverflowError:
+        x = math.inf
     except (TypeError, ValueError):
-        raise VoiceError("%s must be a number, got %r" % (what, value)) from None
+        raise VoiceError("%s must be a number, got %s" % (what, shown(value))) from None
+    if abs(x) > LARGEST:
+        raise VoiceError("%s is too large: %s" % (what, shown(value)))
     return x
+
+
+def check_sounds(sound_list):
+    """{id: sound}, or an error for a list that is not a list of sounds with ids of their own."""
+    if not isinstance(sound_list, list):
+        raise VoiceError("the sound list needs \"sounds\": [...], got %s" % shown(sound_list))
+    sounds = {}
+    for n, s in enumerate(sound_list, 1):
+        if not isinstance(s, dict) or not isinstance(s.get("id"), str) or not s["id"].strip():
+            raise VoiceError("sound %d in the list needs an id in text, got %s" % (n, shown(s.get("id") if isinstance(s, dict) else s)))
+        if s["id"] in sounds:
+            raise VoiceError("%s: duplicate id" % s["id"])
+        sounds[s["id"]] = s
+    return sounds
 
 
 def priority_of(s):
@@ -43,20 +68,20 @@ def priority_of(s):
     except VoiceError:
         p = -1.0
     if not 0 <= p <= 100:
-        raise VoiceError("%s: priority must be high, medium, low or 0 to 100, got %r" % (s.get("id"), v))
+        raise VoiceError("%s: priority must be high, medium, low or 0 to 100, got %s" % (s.get("id"), shown(v)))
     return p, True
 
 
 def cap_of(s):
     """The sound's own voice limit: the smaller of max_instances and playback.max_voices, or None."""
-    caps, pb = [], s.get("playback") or {}
+    caps, pb = [], {} if s.get("playback") is None else s["playback"]
     if not isinstance(pb, dict):
-        raise VoiceError("%s: playback must be an object, got %r" % (s.get("id"), pb))
+        raise VoiceError("%s: playback must be an object, got %s" % (s.get("id"), shown(pb)))
     for name, v in (("max_instances", s.get("max_instances")), ("max_voices", pb.get("max_voices"))):
         if v is None:
             continue
         if isinstance(v, bool) or not isinstance(v, int) or v < 1:
-            raise VoiceError("%s: %s must be a whole number of 1 or more, got %r" % (s.get("id"), name, v))
+            raise VoiceError("%s: %s must be a whole number of 1 or more, got %s" % (s.get("id"), name, shown(v)))
         caps.append(v)
     return min(caps) if caps else None
 
@@ -68,9 +93,11 @@ def read_log(path):
             rows = [r for r in csv.reader(f) if any(c.strip() for c in r)]
     except UnicodeDecodeError:
         raise VoiceError("the log is not UTF-8 text; save it again as UTF-8") from None
+    except csv.Error as e:
+        raise VoiceError("the log is not readable as CSV: %s" % e) from None
     head = [c.strip().lower() for c in rows[0]] if rows else []
     if "t" not in head or "id" not in head or set(head) - {"t", "id", "dur"} or len(set(head)) != len(head):
-        raise VoiceError("the log needs a first line with the columns t,id or t,id,dur; got %s" % (",".join(head) or "an empty file"))
+        raise VoiceError("the log needs a first line with the columns t,id or t,id,dur; got %s" % (shown(",".join(head)) if head else "an empty file"))
     out = []
     for n, r in enumerate(rows[1:], 1):
         if len(r) > len(head):
@@ -95,6 +122,8 @@ def prepare(sounds, log):
     calls, held = [], set()
     for t, sid, dur in log:
         s = sounds[sid]
+        if s.get("kind") not in KINDS:
+            raise VoiceError("%s: kind must be one of %s, got %s" % (sid, ", ".join(KINDS), shown(s.get("kind"))))
         if dur is None and s.get("kind") in ("loop", "ambience"):
             held.add(sid)
         elif dur is None:
@@ -143,14 +172,10 @@ def report(sound_list, log, pool, steal="oldest", protect=80.0):
     protect = number(protect, "--protect")
     if not 0 <= protect <= 100:
         raise VoiceError("--protect must be 0 to 100, got %g" % protect)
-    sounds = {}
-    for s in sound_list:
-        if s.get("id") in sounds:
-            raise VoiceError("%s: duplicate id" % s.get("id"))
-        sounds[s.get("id")] = s
+    sounds = check_sounds(sound_list)
     unknown = sorted({sid for _, sid, _ in log} - set(sounds))
     if unknown:
-        raise VoiceError("not in the list: %s (the log's id is the sound's id, not its event)" % ", ".join(unknown[:10]))
+        raise VoiceError("not in the list: %s (the log's id is the sound's id, not its event)" % ", ".join(u if len(u) <= 60 else u[:57] + "..." for u in unknown[:10]))
     used = sorted({sid for _, sid, _ in log})
     ranks = {sid: priority_of(sounds[sid]) for sid in used}
     prio, caps = {k: v[0] for k, v in ranks.items()}, {k: cap_of(sounds[k]) for k in used}
@@ -175,9 +200,12 @@ def report(sound_list, log, pool, steal="oldest", protect=80.0):
         flags.append("NO_PRIORITY: counted as %g: %s" % (UNSET, ", ".join(unset)))
     if held:
         flags.append("HELD: loops with no dur in the log play to its end: " + ", ".join(held))
-    if log[-1][0] > 3600:
-        flags.append("LONG_LOG: the last call is at %g s; if the game writes milliseconds, divide by 1000, or nothing overlaps" % log[-1][0])
+    first, last = log[0][0], log[-1][0]
+    whole = sum(t == int(t) for t, _, _ in log) / len(log)
+    if last > 3600 or (last >= 10 and whole >= 0.9):
+        flags.append("CHECK_UNIT: times are read as seconds, so this log runs to %g s%s; if the game writes milliseconds, divide by 1000, or overlaps are missed"
+                     % (last, " in whole seconds" if whole >= 0.9 else ""))
     rows.sort(key=lambda r: (-r["lost_to_pool"], -r["priority"], r["id"]))
-    return {"ok": True, "pool": pool, "steal": steal, "calls": len(calls), "peak_voices": peak, "pool_to_lose_nothing": need,
+    return {"ok": True, "pool": pool, "steal": steal, "calls": len(calls), "time_unit": "seconds", "log_from_to_s": [first, last], "peak_voices": peak, "pool_to_lose_nothing": need,
             "pool_to_keep_protected": need_protected or None, "protect": protect, "sounds": rows, "flags": flags,
             "note": "a model of the pool, not the engine: no distance culling, no virtual voices, no limit per game object"}

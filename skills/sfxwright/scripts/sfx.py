@@ -175,6 +175,8 @@ def load_list(path):
     if not p.is_file():
         raise Fail("no sound list at %s; run: sfx.py init %s" % (path, path))
     d = json.loads(p.read_text(encoding="utf-8"))
+    if not isinstance(d, dict):
+        raise Fail("%s is not a sound list: it holds a JSON %s, not an object" % (path, type(d).__name__))
     if d.get("schema") != SCHEMA:
         raise Fail("%s has schema %s; this script reads %s" % (path, d.get("schema"), SCHEMA))
     return d
@@ -2596,7 +2598,7 @@ def cmd_budget(a):
 def cmd_voices(a):
     if not Path(a.log).is_file():
         raise Fail("no log at %s; it is a CSV of play calls with the columns t,id or t,id,dur" % a.log)
-    return VO.report(load_list(a.list)["sounds"], VO.read_log(a.log), a.pool, a.steal, a.protect)
+    return VO.report(load_list(a.list).get("sounds"), VO.read_log(a.log), a.pool, a.steal, a.protect)
 
 
 def build_parser():
