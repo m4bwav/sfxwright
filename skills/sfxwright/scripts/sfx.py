@@ -969,41 +969,76 @@ def cmd_timing(a):
 FIND_EXT = (".wav", ".flac", ".ogg", ".mp3", ".aif", ".aiff")
 
 
-def _takes(mono, sr, max_s, frame_ms=10.0, bridge_ms=60.0):
-    """(start_s, end_s) per take: where the level stands clear of the reel's own noise floor, so a take ends when its
-    sound has died and the gap noise is left out. Quiet dips shorter than bridge_ms stay inside one take (a burst of
-    crackles is one take); inside a long sound an onset after a held stretch starts a new take."""
-    hop = max(1, int(sr * frame_ms / 1000))
-    lv = [A.db(max(1e-6, math.sqrt(sum(v * v for v in mono[i:i + hop]) / hop))) for i in range(0, len(mono) - hop + 1, hop)]
-    if len(lv) < 4:
-        return []
-    srt = sorted(lv)
-    floor, top = srt[len(srt) // 10], srt[-1]
-    if top - floor < 15:  # no quiet gaps to cut at: fall back to the onsets
-        t = A.onsets(mono, sr)
-        return [(s, min(e, s + max_s)) for s, e in zip(t, t[1:] + [len(mono) / sr])]
-    on, off = floor + max(10.0, (top - floor) * 0.3), floor + 6.0
-    regions, start, quiet = [], None, 0
-    for i, v in enumerate(lv):
+def _level_runs(lv, a, b, on, off, need):
+    """(start, end) frame ranges of lv[a:b] that rise over `on` and last until `need` frames in a row lie under `off`."""
+    runs, start, quiet = [], None, 0
+    for i in range(a, b):
         if start is None:
-            if v > on:
+            if lv[i] > on:
                 start, quiet = i, 0
-                while start > 0 and lv[start - 1] > off:  # walk back over a slow attack
+                while start > a and lv[start - 1] > off:  # walk back over a slow attack
                     start -= 1
-        elif v < off:
+        elif lv[i] < off:
             quiet += 1
-            if quiet * frame_ms >= bridge_ms:
-                regions.append((start, i - quiet + 1))
+            if quiet >= need:
+                runs.append((start, i - quiet + 1))
                 start = None
         else:
             quiet = 0
     if start is not None:
-        regions.append((start, len(lv) - quiet))
-    out = []
+        runs.append((start, b - quiet))
+    return runs
+
+
+def _is_new_take(lv, i, need):
+    """True when the onset at frame i is a new sound in the ring of the last one, not the grain of a rumble or a crackle:
+    it tops the loudest of the `need` frames before it by 10 dB, by 6 dB with a 5 dB higher mean over 10 frames, or by
+    3 dB when the 20 frames before it ran smooth (a bell, a tone, a whoosh: under 1.6 dB from frame to frame)."""
+    rise = max(lv[i:i + 4]) - max(lv[i - need:i])
+    after, before, held = lv[i:i + 10], lv[i - 10:i], lv[i - 20:i]
+    rough = sum(abs(u - v) for u, v in zip(held, held[1:])) / (len(held) - 1)
+    return rise >= 10 or (rise >= 6 and sum(after) / len(after) - sum(before) / len(before) >= 5) or (rise >= 3 and rough < 1.6)
+
+
+def _shows_noise(lv, a, runs):
+    """True when a stretch that starts at frame a has a steady wait of 15 frames or more before one of its runs. Room
+    noise is there before an attack or between takes; the held tail of a take is not, and a swell does not stand still."""
+    for start, end in runs:
+        gap = lv[a:start]
+        half = len(gap) // 2
+        if len(gap) >= 15 and abs(A.median(gap[half:]) - A.median(gap[:half])) <= 3:
+            return True
+        a = end
+    return False
+
+
+def _takes(mono, sr, max_s, frame_ms=10.0, bridge_ms=60.0):
+    """(start_s, end_s) per take: where the level stands clear of the reel's own noise floor, so a take ends when its
+    sound has died and the gap noise is left out. Quiet dips shorter than bridge_ms stay inside one take (a burst of
+    crackles is one take); inside a long sound a new take starts only at an onset that _is_new_take accepts. Digital
+    silence is no noise floor: the floor is read in each stretch between such silences."""
+    hop = max(1, int(sr * frame_ms / 1000))
+    lv = [A.db(max(1e-6, math.sqrt(sum(v * v for v in mono[i:i + hop]) / hop))) for i in range(0, len(mono) - hop + 1, hop)]
+    if len(lv) < 4:
+        return []
+    need, top = math.ceil(bridge_ms / frame_ms), max(lv)
     onset = A.onsets(mono, sr)
+    stretches = _level_runs(lv, 0, len(lv), -90.0, -90.0, need)  # -90 dBFS: under one 16-bit step
+    regions = []
+    for a, b in stretches:
+        srt = sorted(lv[a:b])
+        floor = srt[len(srt) // 10]
+        if (a, b) == (0, len(lv)):
+            if top - floor < 15:  # no quiet gaps to cut at: fall back to the onsets
+                return [(s, min(e, s + max_s)) for s, e in zip(onset, onset[1:] + [len(mono) / sr])]
+        runs = _level_runs(lv, a, b, floor + max(10.0, (top - floor) * 0.3), floor + 6.0, need)
+        if (a, b) != (0, len(lv)) and (srt[-1] - floor < 20 or not _shows_noise(lv, a, runs)):
+            runs = [(a, b)]  # no room noise in this stretch: silence on both sides already bounds the take
+        regions += runs
+    out = []
     for a, b in regions:
         s, e = a * hop / sr, b * hop / sr
-        cuts = [t for t in onset if s + 0.25 <= t <= e - 0.1]
+        cuts = [t for t in onset if s + 0.25 <= t <= e - 0.1 and _is_new_take(lv, round(t * sr / hop), need)]
         for x, y in zip([s] + cuts, cuts + [e]):
             out.append((x, min(y, x + max_s)))
     return out
@@ -1016,10 +1051,9 @@ def _find_items(path, sr, mono, segments, over_s, max_s):
         if len(t) >= 2:
             out = []
             for s, e in t:
-                if e - s >= 0.03:
-                    p = A.sound_print(mono[int(s * sr):int(e * sr)], sr)
-                    if p:
-                        out.append((round(s, 3), round(e, 3), p))
+                p = A.sound_print(mono[int(s * sr):int(e * sr)], sr)
+                if p:
+                    out.append((round(s, 3), round(e, 3), p))
             if out:
                 return out
     p = A.sound_print(mono, sr)
