@@ -2,6 +2,12 @@
 
 What was learned on the way: [LEARNINGS.md](LEARNINGS.md); test runs: [TESTS.md](TESTS.md); the rules themselves: [SKILL.md](SKILL.md); sources: [RESEARCH.md](RESEARCH.md).
 
+## 0.32.1, 2026-12-22
+
+- `synth drum`, `kind=bell`: the hum an octave below the pitch now decays slowest and carries the end of the note (Gordon Reid, "Synthesizing Bells", Sound on Sound). Because: the text of the recipe said so, but the hum decayed faster than the body and held about 5% of the late energy. The same seed gives a different bell than before; other drums are unchanged.
+- `synth --ask`: a size or place word no longer sends a machine's hum to `roomtone`. "quiet motor hum" and "loud drill humming" give `motor`, "loud truck humming past" gives `engine`. Because: "hum" fits any machine, so on its own it now yields to a named source.
+- `find --segments`: takes under 30 ms, such as UI clicks, are listed; one long rumble, creak or crackle is one take, not three to six; digital silence at the head, at the tail or between takes is no longer read as the noise floor. Because: ten-millisecond clicks were dropped without a word. A second sound that starts inside a rumble or a crackle is mostly merged with it.
+
 ## 0.32.0, 2026-12-22
 
 - `library`: `--type generated` now counts as AI-made. It used to record `ai_generated: false` unless `--ai yes` was given too, so `ship` left the sound out of the disclosure. If you recorded generated files without `--ai yes`, record them again and run `register`. New `--model`, `--prompt` and `--seed`.
@@ -14,6 +20,7 @@ What was learned on the way: [LEARNINGS.md](LEARNINGS.md); test runs: [TESTS.md]
 - references/plan.md: times per stem are the editor's decision; one room per place (R-20261222-3).
 - `doctor` lists Pika's sound node when ComfyUI has it.
 - The skill's description names ambience loops, seeded 8-bit sounds and waveform videos. Because: a test prompt asks for the last two and shared almost no word with the description.
+- Eval runs no longer load the owner's own CLAUDE.md. The runner passes an empty `--setting-sources` instead of `project`. Because: instructions in the folders above a run reached both arms.
 
 ## 0.31.1, 2026-12-22
 
@@ -25,6 +32,8 @@ What was learned on the way: [LEARNINGS.md](LEARNINGS.md); test runs: [TESTS.md]
 
 - `scene`: `events` scatters categories of one-shots, each at its own `rate_per_min` (Poisson arrivals, seeded per category, a fresh file, bearing, distance and level per hit). Because: the Ambience section asked for sparse events and every hit had to be placed by hand. The idea of one arrival rate per category is from a developer's write-up of a sound tool for dogs (https://news.ycombinator.com/item?id=50870160). Statistics are tested; nobody has judged a rendered bed by ear.
 - `scene` with `doppler`: a clip now plays to its end. It used to stop at its own length counted from the start time, though it arrives dist/343 s late, so a 0.1 s clip at 40 m was silent.
+- `synth drum --param kind=timpani`: a kettle drum with a near-harmonic series of 1 : 1.5 : 1.99 : 2.44 over the principal, where the principal dies first, plus a short ring-modulated strike. Velocity sets only the level. `--ask` sends timpani and kettle drum phrases to it. Written fresh from notes on Reid's Synth Secrets timpani parts. Because: a kettle drum was the one percussion kind from the series still missing.
+- `references/plan.md`: for players who cannot see the screen, give each object they must find a sound placed on it, and make informational sounds one consistent class with its own band or a wider stereo spread. Source: Designing Sound's 2016 interview with Per Anders Östblad on games for blind players.
 
 ## 0.30.0, 2026-12-20
 
@@ -111,6 +120,12 @@ Modal fit (reason: harvest earshot-fit-modal).
 - `fit` tries a modal set: one decaying sine per sustained spectral peak (up to four, each at its measured level) and keeps it when it scores closer, so struck bells, bars and plates no longer collapse to one tone plus noise. Held-out synthetic struck sounds: plate 8.99 to 7.15 band dB, bell 8.59 to 8.12, a two-mode bar and a noise hit unchanged. After earshot fit codegen (MIT), written fresh.
 
 Tests: test_fit_daw (modal plate).
+
+- `synth` gains `engine` (four-stroke combustion: rpm, rpm_to, cylinders, load, pipe) and `jet` (throttle, throttle_to, spool, whine), from Farnell, *Designing Sound* ch. 45 and 47 (MIT Press companion pages, written fresh from notes). `--ask` routes vehicle and jet words to them instead of the electric `motor`. Firing rate and spool lag are unit-tested; neither has been in a blind listen.
+- `edit --op highpass|lowpass|bell` (`--hz`, `--q`, `--stages`, and `--value` for bell): standard-library second-order filters (RBJ Audio EQ Cookbook) for generated or recorded files. Before, only synth patches could filter. On a click with added rumble, a 200 Hz two-stage high-pass took the band under 150 Hz down 27.7 dB and left 1 to 3 kHz within 0.02 dB. On the held-out `ui_confirm` render, the same numbers were 28.0 dB and 0.01 dB. Because: Envato's guides to AI sound generation call for EQ on generated takes. Tests in `tests/test_eq.py`.
+- `check --key "A minor"` (or `Am`, `Eb major`, `E minor pentatonic`, or notes `A,C,E`) reads a sound's steady pitches, folding harmonics into their fundamental, and flags `OFF_KEY` when one sits outside the music's key or more than 35 cents from a note. It names the `edit --op pitch` shift to the nearest key note, or the hertz for a bell cut. Because: A Sound Effect's sound design guides (Jacobsen 2018, the sci-fi UI tips) say off-key UI and ambient pitches read as dissonance. Held out: 16 of 16 additive tones agree. 36 noise takes read no pitch. Nothing heard. Test: test_key. Source: https://www.asoundeffect.com/blog/sound-design-guides/.
+- `references/edit.md`: police or two-way radio futz as `sfx.py edit` steps (high-pass 400 Hz x2, low-pass 3.5 kHz x2, bell +4 dB at 2 kHz, softclip 6 dB, compress -18 dB 4:1, peak -3 dB) and radio transmission timing (push-to-talk click 50 to 100 ms ahead, squelch tail after). Because: the Futz section said band-pass plus distortion with no starting values. Source: the SFX Engine blog on police radio sound; measured on two made-up inputs (out-of-band energy 78 % to 3 % and 68 % to 1 %; compressor narrows 50 ms level spread by 3.5 to 4 dB over band-pass alone).
+- `references/plan.md`: run a live synth model only where it is heard (nearest or never-repeating instance); render takes from the same recipe for crowds, and use layered takes for masked beds. Source: Designing Sound's procedural audio interviews (Fournel 2012, Roth 2014).
 
 ## 0.17.0, 2026-12-15
 
