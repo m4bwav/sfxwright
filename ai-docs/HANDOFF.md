@@ -1,6 +1,6 @@
 # sfxwright handoff
 
-State of 2026-12-22: version 0.32.0. The next research refresh is `next_due` in [evergreen.json](../skills/sfxwright/evergreen.json). The chip series (NES to Amiga Paula, 0.20.0 to 0.29.0) is complete.
+State of 2026-12-22: version 0.32.0. The next research refresh is `next_due` in [evergreen.json](../skills/sfxwright/evergreen.json). The chip series (NES to Amiga Paula, 0.20.0 to 0.29.0) is complete. The [wiki](https://github.com/m4bwav/sfxwright/wiki) describes 0.32.0; all 176 commands on it were replayed that day.
 
 What changed and why: [CHANGELOG.md](../skills/sfxwright/CHANGELOG.md). History: [log/](log/README.md). How to continue: [the continue prompt](plans/2026-11-06-sfxwright-continue-prompt.md).
 
@@ -8,12 +8,12 @@ What changed and why: [CHANGELOG.md](../skills/sfxwright/CHANGELOG.md). History:
 
 ## Waiting on the owner
 
-- Listening page `sfx-contact-3` in the lab: four rolling takes, 1 and 4 reworked in 0.12.2. On a pass, put the rolling player back into the README (seed 7) and replace its audio in the wiki gallery, which is older than both reworks. On a fail, try a separate ball mode plus an amplitude wobble from the rotation.
+- Listening page `sfx-contact-3` in the lab: four rolling takes, 1 and 4 reworked in 0.12.2. On a pass, put the rolling player back into the README (seed 7). The wiki gallery already plays the reworked sound: its audio was compared with a fresh render on 2026-12-22 and is the same. On a fail, try a separate ball mode plus an amplitude wobble from the rotation.
 - MOSS-SoundEffect v2 against Stable Audio 3 Medium on the twelve prompts of the November bake-off. The files are downloaded; running a third party's server needs a yes.
 
 ## Owed, in order
 
-1. Rework `synth squeal` for hinge, brake and glass. Only chalk passed on 2026-12-11, and brake also flags CLICK. Then a listening page. Their players leave the README and the wiki until they pass.
+1. Rework `synth squeal` for hinge, brake and glass. Only chalk passed on 2026-12-11, and brake also flags CLICK. Then a listening page. They have no players in the README or the wiki; keep it so until they pass.
 2. Listening pages for what has only been measured: riser, downlifter and subdrop (0.13.0), fitted patches (0.12.0), patch starters (0.11.0), retro select, hurt and teleport (0.19.0), `scene` with a fly-by, an approach, `events` and `doppler` (0.2.2, 0.30.0, 0.31.0), gunshot. Several of them have players that were chosen on check numbers.
 3. A blind listen of `shatter` and `swing`, seed 7 of each beside a model take. Both passed a first listen.
 4. Calibrate on real material and write the readings into [thresholds.md](../skills/sfxwright/references/thresholds.md): `compare` with a pair near 4 dB (until then FAR is a hint), `avsync` on video-to-audio takes, the 12 dB onset rise in `avsync`, `timing` and `layer`.
@@ -29,7 +29,7 @@ Worth: the owner ruled keep on 2026-11-07 over a CUT verdict (T-20261107-1). Do 
 
 ## Wiki upkeep
 
-From the wiki clone: `python _verify/wiki-verify.py . <scratch> --out _verify/wiki-verify.out.txt`, with `SFX_REPO` pointing at the checkout to test. `--rewrite` writes new output into the pages; read the diff afterwards.
+From the wiki clone: `python _verify/wiki-verify.py . <scratch> --out _verify/wiki-verify.out.txt`, with `SFX_REPO` pointing at the checkout to test. `--rewrite` writes new output into the pages; read the diff afterwards. Put `$ echo $?` on a line of its own: after a semicolon it prints 0. A player's address answers 404 outside a rendered page, so test the `<video>` tag of the page itself.
 
 ## Open points
 
