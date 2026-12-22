@@ -1897,7 +1897,10 @@ EVENTS_MAX = 2000
 
 
 def _finite(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 1e12  # NaN and infinity fail too
+
+
+EVENT_KEYS = {"name", "files", "rate_per_min", "min_gap_s", "active", "az", "el", "dist", "gain_db", "send_db"}
 
 
 def _event_range(e, key, default):
@@ -1913,7 +1916,7 @@ def _event_range(e, key, default):
 def scene_events(plan):
     """Scatter each entry of plan["events"] as a Poisson process of its own rate: exponential gaps, a fresh file, bearing,
     distance and level per hit, never the same file twice in a row when there are two or more. Seeded per name, so
-    adding a category leaves the others where they were. Returns (sources, summary)."""
+    adding a category leaves the other named ones where they were. Returns (sources, summary)."""
     out, summary, names = [], [], set()
     events = plan.get("events")
     if events is None:
@@ -1925,10 +1928,13 @@ def scene_events(plan):
         if not isinstance(e, dict):
             raise Fail("event %d must be an object" % i)
         e = dict(e, name=str(e.get("name") or "event%d" % i))
+        if set(e) - EVENT_KEYS:
+            raise Fail("event '%s': unknown %s; have %s" % (e["name"], ", ".join(sorted(set(e) - EVENT_KEYS)), ", ".join(sorted(EVENT_KEYS))))
         if e["name"] in names:
             raise Fail("two events are named '%s'" % e["name"])
         names.add(e["name"])
-        files, rate, gap = e.get("files"), e.get("rate_per_min"), e.get("min_gap_s") or 0
+        files, rate, gap = e.get("files"), e.get("rate_per_min"), e.get("min_gap_s")
+        gap = 0 if gap is None else gap
         if not (isinstance(files, list) and files and all(isinstance(f, str) and f for f in files)):
             raise Fail("event '%s' needs files, a list of paths" % e["name"])
         if not _finite(rate) or rate < 0:
@@ -1939,9 +1945,11 @@ def scene_events(plan):
         az, el, dist, gain = _event_range(e, "az", [-60, 60]), _event_range(e, "el", 0), _event_range(e, "dist", [4, 20]), _event_range(e, "gain_db", [-4, 0])
         if dist[0] <= 0:
             raise Fail("event '%s': dist must be above 0" % e["name"])
+        if max(map(abs, gain)) > 120 or (e.get("send_db") is not None and not (_finite(e["send_db"]) and abs(e["send_db"]) <= 120)):
+            raise Fail("event '%s': gain_db and send_db are decibels, -120 to 120" % e["name"])
         rng = S.SplitMix(plan.get("seed", 0), "scene", e["name"])
+        t0, t1 = max(0.0, t0), min(t1, dur)
         t, last, times = t0, None, []
-        t1 = min(t1, dur)
         while rate > 0:
             t += -math.log(1.0 - rng.random()) * 60.0 / rate + (gap if times else 0.0)
             if t >= t1:
@@ -1950,13 +1958,15 @@ def scene_events(plan):
                 raise Fail("over %d events; lower rate_per_min or the duration" % EVENTS_MAX)
             pool = [f for f in files if f != last] or files
             last = pool[rng.below(len(pool))]
-            src = {"file": last, "active": [t, dur], "keys": [[0, rng.uniform(*az), rng.uniform(*el), rng.uniform(*dist)]],
+            src = {"file": last, "event": e["name"], "active": [t, dur], "keys": [[0, rng.uniform(*az), rng.uniform(*el), rng.uniform(*dist)]],
                    "gain_db": rng.uniform(*gain)}
             if e.get("send_db") is not None:
                 src["send_db"] = e["send_db"]
             out.append(src)
             times.append(round(t, 3))
         summary.append({"name": e["name"], "rate_per_min": rate, "count": len(times), "times_s": times})
+        if gap and rate > 0:
+            summary[-1]["rate_with_gap"] = round(60.0 / (60.0 / rate + gap), 3)
     return out, summary
 
 
@@ -1965,6 +1975,8 @@ def load_scene(path):
         plan = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise Fail("cannot read plan %s: %s" % (path, e))
+    if not isinstance(plan, dict) or not isinstance(plan.get("sources") or [], list):
+        raise Fail("the plan must be an object, and its sources a list")
     room = plan.setdefault("room", "outdoor")
     if room not in ROOMS:
         raise Fail("room must be one of %s" % ", ".join(ROOMS))
@@ -1973,6 +1985,10 @@ def load_scene(path):
     if not _finite(plan.get("duration")) or plan["duration"] <= 0:
         raise Fail("duration (seconds) must be positive")
     scattered, plan["event_summary"] = scene_events(plan)
+    for e in plan.get("events") or []:  # every file, not only the drawn ones: a rare category must not fail on another seed
+        for f in e["files"]:
+            if not (Path(path).resolve().parent / f).is_file():
+                raise Fail("event file not found: %s" % f)
     plan["sources"] = (plan.get("sources") or []) + scattered
     for i, s in enumerate(plan["sources"]):
         if not s.get("file"):
@@ -2014,14 +2030,15 @@ def cmd_scene(a):
         i0, i1 = max(0, int(on * sr)), min(nd, int(off * sr))
         if s.get("loop") and x:
             x = (x * (1 + (i1 - i0) // len(x)))[:max(0, i1 - i0)]
-        i1 = min(i1, i0 + len(x))
+        dop = s.get("doppler", plan.get("doppler", False))
+        late = int(max(k[3] for k in s["keys"]) * sr / SOUND_MPS) + 1 if dop else 0  # the clip arrives late, so it ends late
+        i1 = min(i1, i0 + len(x) + late)
         eL, eR = [0.0] * nb, [0.0] * nb
         if i1 > i0:
             g0 = A.undb(s.get("gain_db", 0.0))
             gs = A.undb(s.get("send_db", -12.0)) if rt60 else 0.0
             keyed = [_keys_at(s["keys"], (i0 + j * B) / sr) for j in range((i1 - i0) // B + 2)]
             steps = [scene_params(*k, sr) for k in keyed]
-            dop = s.get("doppler", plan.get("doppler", False))
             dists = [k[2] for k in keyed]
             fl = max(1, int(0.01 * sr))
             lp = 0.0
@@ -2044,6 +2061,9 @@ def cmd_scene(a):
                 b = i // blk
                 eL[b] += dl * dl
                 eR[b] += dr * dr
+        if s.get("event"):  # hundreds of short hits: the summary has their times, blocks would be mostly silence
+            per.append({"file": s["file"], "event": s["event"], "t": round(on, 3)})
+            continue
         per.append({"file": s["file"], "blocks": [{"t": round(b * blk / sr, 2), "lr_db": _lr(eL[b], eR[b]),
                                                    "level_db": round(A.db(math.sqrt((eL[b] + eR[b]) / 2 / blk)), 2)} for b in range(nb)]})
     if rt60:
