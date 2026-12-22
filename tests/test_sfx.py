@@ -6,13 +6,15 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "skills/sfxwright/scripts"))
+sys.path[:0] = [str(ROOT / "skills/sfxwright/scripts"), str(ROOT / "tests")]
 import sfx  # noqa: E402
 import sfx_audio as A  # noqa: E402
 import sfx_synth as Y  # noqa: E402
+from test_comfy_queue import Server, done, failed  # noqa: E402
 
 # Compare class: harvestwright: kevintngo-audio https://github.com/kevintngo/lumenwake tier - 2026-11-28
 
@@ -344,34 +346,35 @@ class NoComfy(Base):
         self.assertIn("synth", r["fallback"])
         self.assertEqual(json.loads(wf.read_text())["8"]["inputs"]["format"], "flac")
 
-    def _gen_with(self, fake):
-        host = {"host": "h", "busy": 0, "save_advanced": False, "routes": [{"ckpt": "stable_audio_3_medium.safetensors", "model": "stable_audio_3_medium", "family": "sa3", "text_encoder": "t", "licence": "x", "ready": True}]}
-        saved = sfx.probe_host, sfx.http_json, sfx.time.sleep
-        sfx.probe_host, sfx.http_json, sfx.time.sleep = (lambda h: host), fake, (lambda s: None)
-        try:
-            return run("gen", "a thud", "--host", "h", "--out", self.d / "t")
-        finally:
-            sfx.probe_host, sfx.http_json, sfx.time.sleep = saved
+    def gen(self, *argv, **server):
+        """`gen` against a stand-in ComfyUI. The waiting itself is tested in test_comfy_queue.py."""
+        s = Server(**server)
+        self.addCleanup(s.close)
+        host = {"host": s.url, "busy": 0, "save_advanced": False, "routes": [{"ckpt": "stable_audio_3_medium.safetensors", "model": "stable_audio_3_medium", "family": "sa3", "text_encoder": "t", "licence": "x", "ready": True}]}
+        with unittest.mock.patch.object(sfx, "probe_host", lambda h: host):
+            return run("gen", "a thud", "--host", s.url, "--out", self.d / "t", *argv)
 
-    def test_gen_survives_a_missed_poll(self):
-        polls = []
-        def fake(url, data=None, timeout=20):
-            if data:
-                return {"prompt_id": "p"}
-            polls.append(url)
-            if len(polls) == 1:
-                raise TimeoutError("timed out")
-            return {"p": {"outputs": {}}}
-        code, r = self._gen_with(fake)
-        self.assertTrue(r["ok"], r)
-        self.assertEqual(len(polls), 2)
+    def test_gen_saves_every_take_with_its_record(self):
+        entry = {**done(), "outputs": {"8": {"audio": [{"filename": "x_1.flac"}, {"filename": "x_2.flac"}]}}}
+        code, r = self.gen("--takes", 2, "--name", "thud", entry=entry, files={"x_1.flac": b"one", "x_2.flac": b"two"})
+        self.assertEqual((code, r["ok"]), (0, True), r)
+        self.assertEqual([(Path(f).name, Path(f).read_bytes()) for f in r["files"]], [("thud_01.flac", b"one"), ("thud_02.flac", b"two")])
+        side = sfx.read_side(r["files"][1])["source"]
+        self.assertEqual((side["batch_index"], side["licence"], side["ai_generated"]), (1, "x", True))
 
     def test_gen_reports_a_refused_prompt(self):
-        def fake(url, data=None, timeout=20):
-            raise sfx.urllib.error.URLError("refused")
-        code, r = self._gen_with(fake)
+        code, r = self.gen(refuse={"error": {"message": "Prompt outputs failed validation"}, "node_errors": {
+            "1": {"class_type": "CheckpointLoaderSimple", "errors": [{"message": "Value not in list", "details": "ckpt_name"}]}}})
         self.assertEqual(code, 1)
-        self.assertIn("refused", r["error"])
+        self.assertIn("node 1 (CheckpointLoaderSimple): Value not in list ckpt_name", r["error"])
+
+    def test_gen_reports_a_failed_job_and_one_without_files(self):
+        code, r = self.gen(entry=failed(node_type="KSampler", exception_message="Allocation on device"))
+        self.assertEqual(code, 1)
+        self.assertIn("KSampler: Allocation on device", r["error"])
+        code, r = self.gen(entry={**done(), "outputs": {}})
+        self.assertEqual(code, 1)
+        self.assertIn("without making a file", r["error"])
 
     def test_combo_shapes(self):
         a = {"N": {"input": {"required": {"f": [["x"], {}]}}}}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.31.1, 2026-12-22
+
+- `gen`: `--timeout` counts from the moment the render starts, and no longer runs out behind other jobs in ComfyUI's queue. An unanswered request is asked again (upload, queue, poll and download, not only the poll), and nothing is queued twice.
+- `gen`: a refused workflow names the node and the missing file. A server that was restarted is reported within a minute. A render that made no file is an error; it used to be `ok` with an empty list.
+- The round trip is in the new `scripts/comfy_queue.py`, which other plugins ship too. Because: six plugins had their own loop, each with other gaps (LEARNINGS, 2026-12-22).
+
 ## 0.31.0, 2026-12-21
 
 - `scene`: `events` scatters categories of one-shots, each at its own `rate_per_min` (Poisson arrivals, seeded per category, a fresh file, bearing, distance and level per hit). Because: the Ambience section asked for sparse events and every hit had to be placed by hand. The idea of one arrival rate per category is from a developer's write-up of a sound tool for dogs (https://news.ycombinator.com/item?id=50870160). Statistics are tested; nobody has judged a rendered bed by ear.
