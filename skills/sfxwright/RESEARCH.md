@@ -28,7 +28,7 @@ Testing (evaluation):
 
 - benchmarks that test one property of a prompt or a room at a time; listening tests and how many people listened; what CLAP scores are used for
 
-Unsettled: quality per job (one listener, one seed), MOSS-SoundEffect v2 and TinyAudio against SA3 by ear, output after crossing the Stability cap, ElevenLabs resale and training data, cleanup artifacts.
+Unsettled: quality per job (one listener, one seed), MOSS-SoundEffect v2 (eight sounds made, not judged) and TinyAudio against SA3 by ear, output after crossing the Stability cap, ElevenLabs resale and training data, cleanup artifacts.
 
 Books: Zdanowicz and Bambrick, *The Game Audio Strategy Guide* (Routledge, 2020) for the job-first gate, 3D mono, layer staging, repeated-trigger tests and footstep counts (2026-11-13).
 
@@ -116,3 +116,10 @@ Breaking, swinging and thunder, read 2026-12-11 for 0.7.0. Breaking: Warren and 
 - Sources: https://partner.steamgames.com/doc/gettingstarted/contentsurvey, https://itch.io/docs/creators/quality-guidelines, https://freesound.org/help/faq/, https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-50, https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-111
 - Magnitude: 0.3
 - Applied: references/rights.md
+
+### R-20261222-5 · 2026-12-22 · What MOSS-SoundEffect v2 costs in time
+- Summary: First run here, on eight prompts of the November comparison (1 to 12 s long), one seed each, with the card's settings (100 steps, CFG 4). The six timed sounds took 697 to 760 s each, whatever their length, because the model always renders 30 s; about 8 GB of GPU memory. SA3 Medium made 36 takes from the same list within 37 s in November (file times). Two more sounds were made without a recorded time.
+- Track: tooling, testing
+- Sources: own measurement with https://github.com/pwilkin/openmoss (Windows build, Vulkan, a 16 GB consumer card) and its BF16 GGUF; the PyTorch code was not timed
+- Magnitude: 0.3
+- Applied: references/routes.md. Which one sounds better is open: a blind comparison is prepared.

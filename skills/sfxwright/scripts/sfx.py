@@ -4,8 +4,6 @@
 Standard-library Python 3.9+. ffmpeg is needed only for non-WAV input, stretch, convolve and lossy delivery. ComfyUI is
 needed only for `gen`; without it, `gen --workflow-out` writes the workflow to hand over, and `synth` still works.
 
-level (set loudness levelling): harvestwright: m1ckc3s-procedural-sounds https://github.com/m1ckc3s/procedural-sounds tier A 2026-12-11
-
   doctor    what is installed and reachable, and which routes that allows
   init      start a project's sounds.json          add      add a sound to the list
   validate  check the list against the format      status   one line per sound
@@ -14,6 +12,8 @@ level (set loudness levelling): harvestwright: m1ckc3s-procedural-sounds https:/
   library   record the source and licence of a found or recorded file
   register  attach files and their provenance to a sound in the list
   check     per-file readings and flags            set      one variation set: duplicates, outliers, level
+  tone      the steadiest quiet stretch of a recording, and a fill made from it
+  pop       add a 2-pop at head and tail (one frame of 1 kHz, 2 s clear of the programme), or verify one
   timing    a sequence: are the hits too evenly spaced or too alike
   compare   a reference against its re-encoded or re-synthesized copy: band error over time, envelope, spectrum
   find      search a library by sound: files, or takes inside long files, ranked by likeness to a query
@@ -33,6 +33,7 @@ level (set loudness levelling): harvestwright: m1ckc3s-procedural-sounds https:/
   sheet     waveform PNG for looking               review   one clip to listen to, with times
   doc       cue sheet, implementation sheet or credits, from the list
   ship      can this project ship these sounds?    budget   disk and memory estimate per category
+  voices    replay a game's play calls against a voice pool: which sounds it drops, and which pool drops none
   voices    replay a log of play calls against a voice pool: which sounds are lost, how many voices are enough
 """
 import argparse
@@ -63,7 +64,7 @@ import sfx_daw as DAW  # noqa: E402
 import sfx_fit as FIT  # noqa: E402
 import sfx_voices as VO  # noqa: E402
 
-VERSION = "0.32.1"
+VERSION = "0.33.0"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")

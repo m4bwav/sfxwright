@@ -2,6 +2,14 @@
 
 What was learned on the way: [LEARNINGS.md](LEARNINGS.md); test runs: [TESTS.md](TESTS.md); the rules themselves: [SKILL.md](SKILL.md); sources: [RESEARCH.md](RESEARCH.md).
 
+## 0.33.0, 2026-12-22
+
+- `synth droid`: wordless robot babble (`kind=chatter`) and looping computer tones (`kind=readout`), with `rate`, `lo`, `hi`, `glide` and `voice`. `synth --ask` finds it for a robot's babble, beeps or mood and for computer readouts; robot speech and robot actions are still refused. Because: no recipe made a robot sound. Nobody has listened to it yet.
+- `voices`: replays a game's play calls against a voice pool and lists what each sound loses, with the smallest pool that drops nothing and the smallest that drops nothing protected. Because: `priority` and `max_instances` were stored but never tried, and a full pool drops a warning as readily as a pebble when both have the same priority (Kastbauer, Lost Chocolate Lab).
+- references/plan.md: a starting order of priorities by category, and Unity's reversed scale.
+- references/routes.md: what MOSS-SoundEffect v2 costs in time, about 12 minutes a sound against about a second for SA3 Medium (R-20261222-5).
+- `--help` explains `tone`, `pop` and `voices` too. Because: it is what an agent reads first; a test now asks for a line for every command.
+
 ## 0.32.1, 2026-12-22
 
 - `synth drum`, `kind=bell`: the hum an octave below the pitch now decays slowest and carries the end of the note (Gordon Reid, "Synthesizing Bells", Sound on Sound). Because: the text of the recipe said so, but the hum decayed faster than the body and held about 5% of the late energy. The same seed gives a different bell than before; other drums are unchanged.

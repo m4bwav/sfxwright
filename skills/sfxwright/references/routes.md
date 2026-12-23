@@ -34,11 +34,13 @@ Foley LoRA for LTX-2.3 (Lightricks' guide, read 2026-12-22, not run here): mute 
 
 ## MOSS-SoundEffect v2, no revenue limit
 
-Apache-2.0 weights (model card read 2026-12-22): 1.3B parameters, 48 kHz mono, up to 30 s, English or Chinese prompts, no fee and no registration. Untested here, so nobody has compared it with SA3 by ear: make both and listen.
+Apache-2.0 weights (model card read 2026-12-22): 1.3B parameters, 48 kHz mono, up to 30 s, English or Chinese prompts, no fee and no registration. Eight sounds were made here to compare it with SA3; nobody has listened to them yet, so make both and listen.
 
 - ComfyUI has no node for v2. The community pack for the MOSS family loads the older v1 (8B, about 18 GB).
 - It runs from its own repository in a Python 3.12 environment, about 11 GB of weights, or as 7 GB of GGUF files in `openmoss`, a C++ server by a third party. Installing either needs a yes.
 - The card's settings: 100 steps, CFG 4, shift 5. It always renders 30 s and cuts to the length you ask for, so a click costs as much time as an ambience.
+- Slow: 697 to 760 s for one sound (six timed, 1 to 12 s long, `openmoss` through Vulkan on a 16 GB card, about 8 GB used). SA3 Medium made 36 takes from the same prompts within 37 s. Plan five sounds an hour and nothing else on the card. The PyTorch route was not timed.
+- `openmoss` picks the second graphics card unless told otherwise and ends when there is none: start it with `--main-gpu 0`.
 - Record each take: `library FILE --type generated --model "MOSS-SoundEffect v2" --licence apache-2.0 --prompt TEXT --seed N`.
 
 Small or no GPU: TinyAudio (MIT, 87M parameters) makes 10 s at 44.1 kHz with 0.5 GB of GPU memory, and a one-step version runs on a CPU at some loss of quality. In its makers' test ten listeners put the larger setting level with TangoFlux. Nobody has compared it with SA3, and it is untested here.
