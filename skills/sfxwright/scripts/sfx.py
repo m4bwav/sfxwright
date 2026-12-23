@@ -33,6 +33,7 @@ level (set loudness levelling): harvestwright: m1ckc3s-procedural-sounds https:/
   sheet     waveform PNG for looking               review   one clip to listen to, with times
   doc       cue sheet, implementation sheet or credits, from the list
   ship      can this project ship these sounds?    budget   disk and memory estimate per category
+  voices    replay a log of play calls against a voice pool: which sounds are lost, how many voices are enough
 """
 import argparse
 import csv
@@ -60,6 +61,7 @@ import sfx_synth as S  # noqa: E402
 import sfx_patch as PT  # noqa: E402
 import sfx_daw as DAW  # noqa: E402
 import sfx_fit as FIT  # noqa: E402
+import sfx_voices as VO  # noqa: E402
 
 VERSION = "0.32.1"
 SCHEMA = 1
@@ -173,6 +175,8 @@ def load_list(path):
     if not p.is_file():
         raise Fail("no sound list at %s; run: sfx.py init %s" % (path, path))
     d = json.loads(p.read_text(encoding="utf-8"))
+    if not isinstance(d, dict):
+        raise Fail("%s is not a sound list: it holds a JSON %s, not an object" % (path, type(d).__name__))
     if d.get("schema") != SCHEMA:
         raise Fail("%s has schema %s; this script reads %s" % (path, d.get("schema"), SCHEMA))
     return d
@@ -2591,6 +2595,12 @@ def cmd_budget(a):
     return {"ok": True, "categories": cats, "savings": savings[:20], "note": "estimates: ADPCM is about 3.5:1 of 16-bit PCM; compare with a real engine import before quoting"}
 
 
+def cmd_voices(a):
+    if not Path(a.log).is_file():
+        raise Fail("no log at %s; it is a CSV of play calls with the columns t,id or t,id,dur" % a.log)
+    return VO.report(load_list(a.list).get("sounds"), VO.read_log(a.log), a.pool, a.steal, a.protect)
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="sfx.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--version", action="version", version=VERSION)
@@ -2909,6 +2919,12 @@ def build_parser():
     c.add_argument("--picked-only", action="store_true")
     c.add_argument("--sell-as-pack", action="store_true")
     add("budget", cmd_budget).add_argument("list")
+    c = add("voices", cmd_voices)
+    c.add_argument("list")
+    c.add_argument("--log", required=True, help="CSV of play calls: t (seconds), id, and dur when a call does not last length_s")
+    c.add_argument("--pool", type=int, required=True, help="voices the engine plays at once")
+    c.add_argument("--steal", default="oldest", choices=("oldest", "newest"), help="between equal priorities: stop the oldest voice, or refuse the new call")
+    c.add_argument("--protect", type=float, default=80, help="flag any loss at or above this priority")
     return p
 
 
