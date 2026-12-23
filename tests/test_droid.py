@@ -162,6 +162,16 @@ class Ask(unittest.TestCase):
             self.assertNotEqual(S.ask(words).get("recipe"), "droid", words)
         self.assertEqual(S.ask("robot tearing metal")["cannot"], ["tearing"])
 
+    def test_a_noun_after_the_sound_word_is_what_sounds(self):
+        """ "robot whistling kettle" got droid babble, though "whistling robot kettle" was refused."""
+        for words in ("robot whistling kettle", "droid beeping microwave", "robot gurgling drain", "robot chirping whistling teapot",
+                      "robot chattering squirrel", "robotic whistling steam valve", "robot grumbling belly"):
+            self.assertNotEqual(S.ask(words).get("recipe"), "droid", words)
+        for words in ("robot whistling", "robot beeping angrily", "droid chirping in the distance", "robot babbling nonsense", "robot beeping twice",
+                      "robot chirping and beeping", "robot chirping four times", "robot beeping 3 times", "droid whistling somewhere",
+                      "robot beeping sequence", "robot chatter ambience", "robot chirping robot"):
+            self.assertEqual(S.ask(words).get("recipe"), "droid", words)
+
     def test_the_named_thing_wins(self):
         for words, recipe in (("robot footsteps on metal", "footstep"), ("robot arm servo motor", "motor"), ("robot punch", "impact"),
                               ("computer mouse click", "click"), ("computer fan hum", "motor"), ("android phone notification", "beep"),

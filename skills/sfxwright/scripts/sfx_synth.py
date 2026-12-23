@@ -1886,6 +1886,21 @@ ROBOT_KNOWN = set("a an the of from by in on at to for and with its it itself th
                   "quiet soft short long quick old new vintage retro futuristic scifi sci fi alien "
                   "space spaceship starship ship bridge terminal helper sidekick companion pet style type like effect effects game loop looping data wordless "
                   "electronic digital blinking busy".split()) | (ROBOT_FEEL - ROBOT_VOICE)
+# What may follow "robot beeping" and leave the robot as the thing that beeps: small words, counts, and names for a piece of sound.
+# Any other word there is taken for a noun with a sound of its own: a "robot whistling kettle" is a kettle.
+ROBOT_AFTER = set("about above across after against along amid amidst among amongst around as before behind below beneath beside besides "
+                  "between beyond but despite down during except inside into like near nearby next off onto or out outside over past per "
+                  "round since than through throughout till toward under underneath until up upon via when whenever while within without "
+                  "again ago ahead all almost alone aloud already also always another any apart away back because both close deep each either else "
+                  "ever every far fast faster first forever forth half halfway hard here high him himself her herself how if indoors instead just kind "
+                  "last late later less loose louder low lower many me more most much mid never non nonstop not now often once only other our "
+                  "outdoors overhead part quieter quite rather really right same several slower so sometimes soon sort still straight such them "
+                  "themselves then there they together tonight too twice underwater us very well what who why you your zero "
+                  "one two three four five six seven eight nine ten eleven twelve dozen hundred "
+                  "nonsense ambience clip clips layer loops melody pattern patterns recording sample samples sequence sequences stinger "
+                  "tone tones track tune tunes variation variations".split())
+ROBOT_AFTER_FORM = re.compile(r"\d+x?|.*(ly|wards?|wise|where)")
+ROBOT_LY_NOUNS = {"assembly", "belly", "butterfly", "dolly", "dragonfly", "family", "firefly"}  # end like an adverb and are none
 
 
 def _ask_droid(low):
@@ -1907,11 +1922,19 @@ def _ask_droid(low):
             if not near[j]:
                 return None
 
+    def describes_noun(j):
+        """True when the sound word at j belongs to a noun after it: "robot whistling kettle"."""
+        while talk[j + 1:j + 2] == [True]:
+            j += 1
+        after = toks[j + 1] if j + 1 < len(toks) else ""
+        return bool(after and toks[j].endswith("ing") and not near[j + 1] and after not in ROBOT_AFTER | ROBOTS
+                    and (not ROBOT_AFTER_FORM.fullmatch(after) or after in ROBOT_LY_NOUNS))
+
     rate = next(({"rate": ROBOT_MOODS[t]} for t in toks if t in ROBOT_MOODS), {})
     for i, t in enumerate(toks):
         if t in ROBOTS and not (i and toks[i - 1] in ("no", "not", "without")):
             j = reach(i, lambda j: talk[j])
-            if j is not None:
+            if j is not None and not describes_noun(j):
                 return dict(rate, kind="chatter"), {t, toks[j]}
         if talk[i] and toks[i + 1:i + 2] and toks[i + 1] in ("of", "from", "by"):
             j = reach(i + 1, lambda j: toks[j] in ROBOTS)
