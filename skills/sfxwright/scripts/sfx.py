@@ -14,7 +14,7 @@ needed only for `gen`; without it, `gen --workflow-out` writes the workflow to h
   patch         render, validate, check or randomize a synth patch (JSON); starters copies examples
   fit           fit a synth patch to a recorded sound, so it can be varied and rendered again
   daw           find Audacity, LMMS or Ardour; export takes as their project files; embed bext provenance
-  gen           render through a reachable ComfyUI
+  gen           render through a reachable ComfyUI, from words or (--from) from a sound
   library       record the source and licence of a found or recorded file
   register      attach files and their provenance to a sound in the list
   check         per-file readings and flags
@@ -439,11 +439,57 @@ def cmd_doctor(a):
             "elevenlabs_key": bool(os.environ.get("ELEVENLABS_API_KEY")), "note": "paid APIs and installs need the user's yes"}
 
 
+# harvestwright: stable-audio-uses-14 https://artintech.substack.com/p/14-unconventional-uses-of-stable blog - 2026-12-23
+# Audio to audio: a take, a drawn sketch or a mouth sound is noised part of the way and denoised again, so its timing
+# and pitch curve steer the new sound. The noise level goes to the sampler as sigmas. KSampler's `denoise` will not do:
+# ComfyUI cuts it from a schedule of int(steps / denoise) steps, so with 8 steps 0.89 and up is pure noise, the source
+# is ignored without a word, and 0.5 means a noise level of 0.67.
+SA3_SHIFT = 2.0  # ComfyUI's timestep shift for Stable Audio 3
+SA3_FRAME = 4096  # samples at 44.1 kHz in one latent frame; the encoder drops a part of a frame at the end
+
+
+def noise_levels(change, steps):
+    """The noise level at each step, from `change` (0 to 1) down to 0, spaced as the model's own schedule."""
+    t = change / (SA3_SHIFT - (SA3_SHIFT - 1) * change)
+    ts = [t * (steps - i) / steps for i in range(steps + 1)]
+    return [SA3_SHIFT * v / (1 + (SA3_SHIFT - 1) * v) for v in ts]
+
+
+def prepare_source(path, seconds=None):
+    """The file as the model's encoder wants it: stereo, whole frames, at least 1 s, loud enough to be followed."""
+    au = A.read_audio(path)
+    peak = max((abs(v) for c in au.channels for v in c), default=0.0)
+    if not math.isfinite(peak) or peak < 1e-4:
+        raise Fail("%s is silent: there is nothing to follow" % path)
+    lift = max(0.0, -3.0 - A.db(peak)) if A.db(peak) < -6.0 else 0.0  # a quiet source is lost in the noise
+    want = max(1.0, au.seconds if seconds is None else seconds)
+    if not want <= 380:
+        raise Fail("Stable Audio 3 makes at most 380 s, not %g: cut the source or pass --seconds" % want)
+    frame = SA3_FRAME * au.sr / 44100.0
+    n = int(math.ceil(math.ceil(round(want * au.sr / frame, 6)) * frame))
+    k = A.undb(lift)
+    ch = [[v * k for v in c[:n]] + [0.0] * (n - len(c)) for c in (au.channels * 2)[:2]]  # mono fails in the encoder
+    return A.Audio(au.sr, ch), round(lift, 2)
+
+
+def follow_source(wf, upload, change, batch):
+    """Turn a text-to-audio graph into one that starts from the uploaded sound."""
+    k = wf["6"]["inputs"]
+    wf["5"] = {"class_type": "RepeatLatentBatch", "inputs": {"samples": ["10", 0], "amount": batch}}
+    wf["6"] = {"class_type": "SamplerCustom", "inputs": {"model": k["model"], "add_noise": True, "noise_seed": k["seed"], "cfg": k["cfg"], "positive": k["positive"],
+                                                         "negative": k["negative"], "sampler": ["11", 0], "sigmas": ["12", 0], "latent_image": ["5", 0]}}
+    wf["9"] = {"class_type": "LoadAudio", "inputs": {"audio": upload}}
+    wf["10"] = {"class_type": "VAEEncodeAudio", "inputs": {"audio": ["9", 0], "vae": ["1", 2]}}
+    wf["11"] = {"class_type": "KSamplerSelect", "inputs": {"sampler_name": k["sampler_name"]}}
+    wf["12"] = {"class_type": "ManualSigmas", "inputs": {"sigmas": ", ".join("%.5f" % v for v in noise_levels(change, k["steps"]))}}
+    return wf
+
+
 def build_prompt(route, prompt, seconds, batch, seed, prefix, save_advanced=True):
     frag = route["model"]
     _, _, steps, cfg, sampler, sched = MODELS[frag]
     text = prompt
-    if route["family"] == "sa3":
+    if route["family"] == "sa3" and text.strip():
         if not text.lower().startswith("tracktype"):
             text = "TrackType: SFX, " + text
         if "length:" not in text.lower():
@@ -461,22 +507,60 @@ def build_prompt(route, prompt, seconds, batch, seed, prefix, save_advanced=True
     }, text
 
 
+def gen_source(a):
+    """For `gen --from`: (the prepared audio, its gain in dB, its sidecar, the prompt), after the licence checks."""
+    a.change = 0.5 if a.change is None else a.change
+    if not 0 < a.change < 1:  # also refuses NaN
+        raise Fail("--change goes from 0 (the source as it is) to 1 (nothing left of it), both ends excluded: try 0.5")
+    guard_edit([a.source], a.override_licence)
+    side = read_side(a.source) or {}
+    for src in sources_of(side):
+        if LICENCES.get(src.get("licence"), {}).get("no_ai_training") and not a.override_licence:
+            raise Fail("%s: licence %s restricts use with AI; read its terms, then start from another sound or pass --override-licence" % (a.source, src["licence"]))
+    prompt = a.prompt
+    if prompt is None:
+        prompt = next((src["prompt"] for src in sources_of(side) if src.get("prompt")), None)
+        prompt = prompt and re.sub(r"\.? *Length: [\d.]+ seconds$", "", prompt)  # build_prompt writes the new length
+    if prompt is None:
+        raise Fail("%s has no prompt on record: say what the new sound should be" % a.source)
+    return prepare_source(a.source, a.seconds) + (side, prompt)
+
+
 def cmd_gen(a):
     import comfy_queue as cq
+    import tempfile
+    audio, prompt, seconds = None, a.prompt, 3.0 if a.seconds is None else a.seconds
+    if a.source:
+        audio, lift, side, prompt = gen_source(a)
+        seconds = round(audio.seconds, 1)
+        with tempfile.TemporaryDirectory(prefix="sfx_") as d:
+            A.write_wav(Path(d) / "source.wav", audio)
+            wav = (Path(d) / "source.wav").read_bytes()
+    elif prompt is None or a.change is not None:
+        raise Fail("say what to make, or start from a sound with --from" if prompt is None else "--change needs --from FILE")
     hosts = [p for p in (probe_host(h) for h in comfy_hosts(a.host)) if p]
-    candidates = [(p, r) for p in hosts for r in p["routes"] if r["ready"] and (not a.model or a.model in r["ckpt"])]
+    candidates = [(p, r) for p in hosts for r in p["routes"] if r["ready"] and (not a.model or a.model in r["ckpt"]) and (not audio or r["family"] == "sa3")]
     if not candidates:
-        wf = None
+        res = {"ok": False, "error": "no reachable ComfyUI with %s" % ("Stable Audio 3, which --from needs" if audio else "an audio model"),
+               "fallback": "use `sfx.py synth` or a CC0 library, or run the workflow on any ComfyUI", "workflow": a.workflow_out}
         if a.workflow_out:
             route = {"ckpt": "stable_audio_3_small_sfx.safetensors", "model": "stable_audio_3_small_sfx", "family": "sa3", "text_encoder": "t5gemma_b_b_ul2.safetensors"}
-            wf, _ = build_prompt(route, a.prompt, a.seconds, a.takes, a.seed, "audio/sfx")
+            wf, _ = build_prompt(route, prompt, seconds, a.takes, a.seed, "audio/sfx")
+            if audio:
+                beside = Path(a.workflow_out).with_suffix(".source.wav")
+                beside.write_bytes(wav)
+                follow_source(wf, beside.name, a.change, a.takes)
+                res["source"] = "put %s into ComfyUI's input folder first" % beside
             Path(a.workflow_out).write_text(json.dumps(wf, indent=1), encoding="utf-8")
-        return {"ok": False, "error": "no reachable ComfyUI with an audio model", "fallback": "use `sfx.py synth` or a CC0 library, or run the workflow on any ComfyUI", "workflow": a.workflow_out if wf else None}
+        return res
     candidates.sort(key=lambda c: (c[0]["busy"], "medium" not in c[1]["model"] or "base" in c[1]["model"]))
     host, route = candidates[0]
-    tag = hashlib.sha1(("%s%s%s" % (a.prompt, a.seed, time.time())).encode()).hexdigest()[:8]
-    wf, text = build_prompt(route, a.prompt, a.seconds, a.takes, a.seed, "audio/sfxwright_%s" % tag, host["save_advanced"])
+    tag = hashlib.sha1(("%s%s%s" % (prompt, a.seed, time.time())).encode()).hexdigest()[:8]
+    wf, text = build_prompt(route, prompt, seconds, a.takes, a.seed, "audio/sfxwright_%s" % tag, host["save_advanced"])
+    settings = {k: wf["6"]["inputs"][k] for k in ("steps", "cfg", "sampler_name", "scheduler")}
     try:
+        if audio:
+            follow_source(wf, cq.upload(host["host"], "sfxwright_%s.wav" % tag, wav), a.change, a.takes)
         entry = cq.run(host["host"], wf, a.timeout, "sfxwright")
         sounds = [(f, cq.fetch(host["host"], f)) for f in cq.files(entry)]
     except cq.QueueError as e:
@@ -487,12 +571,24 @@ def cmd_gen(a):
     for f, data in sounds:
         dest = outdir / ("%s_%02d%s" % (a.name, len(files) + 1, Path(f["filename"]).suffix))
         dest.write_bytes(data)
-        write_side(dest, {"type": "generated", "model": route["ckpt"], "licence": route["licence"], "prompt": text, "seed": a.seed, "batch_index": len(files),
-                          "settings": {k: wf["6"]["inputs"][k] for k in ("steps", "cfg", "sampler_name", "scheduler")}, "seconds": a.seconds, "date": today(), "ai_generated": True})
+        rec = {"type": "generated", "model": route["ckpt"], "licence": route["licence"], "prompt": text, "seed": a.seed, "batch_index": len(files),
+               "settings": settings, "seconds": seconds, "date": today(), "ai_generated": True}
+        if audio:  # the new sound rests on the old one: its sources and edits stay on record
+            step = {"op": "gen", "from": Path(a.source).name, "change": a.change, "source_gain_db": lift, "date": today()}
+            write_side(dest, [rec] + [x for x in sources_of(side) if x != rec], side.get("processing", []) + [step], [Path(a.source).name])
+        else:
+            write_side(dest, rec)
         files.append(str(dest))
     res = {"ok": True, "model": route["ckpt"], "licence": route["licence"], "files": files, "seed": a.seed}
-    if a.seconds < 1:
-        res["note"] = "the model's minimum is 1 s; trim with `edit --op tidy`"
+    notes = ["the model's minimum is 1 s; trim with `edit --op tidy`"] if (a.seconds or seconds) < 1 else []
+    if audio:
+        res.update({"from": a.source, "change": a.change, "prompt": text, "source_gain_db": lift})
+        if a.change > 0.8:
+            notes.append("above 0.8 little of the source is left")
+        if any(x.get("licence", "unknown") == "unknown" for x in sources_of(side)):
+            notes.append("%s has no known licence, and the takes inherit that: record it with `library` first" % a.source)
+    if notes:
+        res["note"] = "; ".join(notes)
     return res
 
 
@@ -2713,8 +2809,10 @@ def build_parser():
     c.add_argument("--gap", type=float, default=0.5)
     c.add_argument("--description")
     c = add("gen", cmd_gen)
-    c.add_argument("prompt")
-    c.add_argument("--seconds", type=float, default=3.0)
+    c.add_argument("prompt", nargs="?", help="with --from it may be left out: the source's own prompt is used")
+    c.add_argument("--from", dest="source", metavar="FILE", help="start from this sound: variations of a take, or a drawn or mouthed sketch that gives timing and pitch curve")
+    c.add_argument("--change", type=float, help="with --from: 0.3 close to the source, 0.5 (default), 0.7 loose; above 0.8 little of it is left")
+    c.add_argument("--seconds", type=float, help="default 3, or the source's length")
     c.add_argument("--takes", type=int, default=4)
     c.add_argument("--seed", type=int, default=1)
     c.add_argument("--out", default="takes")
@@ -2723,6 +2821,7 @@ def build_parser():
     c.add_argument("--host")
     c.add_argument("--timeout", type=float, default=900)
     c.add_argument("--workflow-out", help="write the workflow here when no host can run it")
+    ov(c)
     c = add("library", cmd_library)
     c.add_argument("files", nargs="+")
     c.add_argument("--licence", required=True)
