@@ -2,6 +2,12 @@
 
 What was learned on the way: [LEARNINGS.md](LEARNINGS.md); test runs: [TESTS.md](TESTS.md); the rules themselves: [SKILL.md](SKILL.md); sources: [RESEARCH.md](RESEARCH.md).
 
+## 0.33.3, 2026-12-23
+
+- `synth --ask`: when a thing with its own sound follows a robot's sound word ("robot whistling old kettle", "robot beeping two microwaves"), the request is refused, or gets that thing's recipe, instead of `droid`. The refusal names the thing and offers `droid`. A robot's own beep or chirp no longer falls back to a plain `beep` or `cricket`. Because: the thing is what sounds, and the same words in another order were already refused.
+- `synth droid`, `kind=readout`: the join of the loop no longer has a longer gap than the steps inside. Because: a closing fade was laid over steps that already end at zero, so the loop point stood out from the rest. The same seed gives a slightly different start and end.
+- references/finish.md, Web Audio: one AudioContext for every sound, and each voice's gain divided by the number of voices that overlap. Because: a new context per sound falls silent after 50 in Chrome and Edge with no error, and ten voices at gain 1 clip a third of the samples (measured on the pattern in Radu Mariescu-Istodor's lesson on procedural game sounds, https://www.youtube.com/watch?v=yfscQFZcGIc).
+
 ## 0.33.2, 2026-12-23
 
 - `sfx.py` gives ffmpeg no standard input. Because: ffmpeg reads key presses from the input it inherits. In a shell loop such as `while read f; do ... "$f"; done` it took file names out of the list (of five names two were left), and a `q` in there ended a file early with exit code 0; `sfx.py check` read 824 of 2,400 seconds.
