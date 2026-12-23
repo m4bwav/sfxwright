@@ -162,14 +162,24 @@ class Ask(unittest.TestCase):
             self.assertNotEqual(S.ask(words).get("recipe"), "droid", words)
         self.assertEqual(S.ask("robot tearing metal")["cannot"], ["tearing"])
 
-    def test_a_noun_after_the_sound_word_is_what_sounds(self):
+    def test_a_thing_after_the_sound_word_is_what_sounds(self):
         """ "robot whistling kettle" got droid babble, though "whistling robot kettle" was refused."""
         for words in ("robot whistling kettle", "droid beeping microwave", "robot gurgling drain", "robot chirping whistling teapot",
-                      "robot chattering squirrel", "robotic whistling steam valve", "robot grumbling belly"):
-            self.assertNotEqual(S.ask(words).get("recipe"), "droid", words)
-        for words in ("robot whistling", "robot beeping angrily", "droid chirping in the distance", "robot babbling nonsense", "robot beeping twice",
-                      "robot chirping and beeping", "robot chirping four times", "robot beeping 3 times", "droid whistling somewhere",
-                      "robot beeping sequence", "robot chatter ambience", "robot chirping robot"):
+                      "robot chattering squirrel", "robotic whistling steam valve", "robot whistling old kettle", "robot beeping two microwaves",
+                      "robot beeping vending machine", "robot chirping hummingbirds", "robot trilling cellphone", "robot gurgling percolator",
+                      "robot beeping while it reads a sentence"):
+            r = S.ask(words)
+            self.assertFalse(r["ok"], words)  # never a plain beep or a cricket for the robot's own sound word
+            self.assertEqual(r["nearest"]["recipe"], "droid", words)
+        self.assertIn("'kettle'", S.ask("robot whistling old kettle")["error"])
+        self.assertEqual(S.ask("robot beeping lorry")["recipe"], "engine")  # a thing with a recipe of its own gets it
+
+    def test_other_words_leave_the_sound_with_the_robot(self):
+        for words in ("robot whistling", "robot beeping angrily", "droid chirping in the distance", "robot babbling nonsense", "robot beeping hello",
+                      "robot chirping and beeping", "robot chirping confirmation", "robot beeping 3 times", "droid whistling somewhere",
+                      "robot beeping sequence", "robot chatter ambience", "robot chirping robot", "robot beeping louder", "robot gurgling underwater",
+                      "robot whistling near a kettle", "robot beeping, cartoon style", "robot beeping: microwave mood", "robot beeping - angry",
+                      "droid beeping (small speaker)", "robot beeping.", "robot whistling like a bird"):
             self.assertEqual(S.ask(words).get("recipe"), "droid", words)
 
     def test_the_named_thing_wins(self):
