@@ -87,6 +87,20 @@ class Readout(unittest.TestCase):
                 self.assertAlmostEqual((at[0] - at[-1]) % 1.0, (at[1] - at[0]) % 1.0, places=2, msg=(seconds, rate, seed))
                 self.assertAlmostEqual(turns, round(turns), places=2)
 
+    def test_loop_join_is_like_the_joins_inside(self):
+        """Played as a loop, the step from the end to the start dips no longer than any other step: a closing fade made it stand out."""
+        def level(x, a, b):
+            part = [x[i % len(x)] for i in range(a, b)]
+            return math.sqrt(sum(v * v for v in part) / len(part))
+        for seconds, rate in ((2.0, 8.0), (1.5, 5.0), (1.7, 7.3)):
+            steps, near = round(seconds * rate), int(0.008 * SR)
+            for seed in range(1, 5):
+                x = S.droid(SR, random.Random(seed), kind="readout", seconds=seconds, rate=rate, lo=1000.0, voice=0.0)
+                each = len(x) / steps
+                dips = [level(x, int(k * each) - near, int(k * each) + near) / level(x, int((k + 0.2) * each), int((k + 0.8) * each)) for k in range(steps)]
+                self.assertGreater(dips[0], 0.93 * min(dips[1:]), (seconds, rate, seed))
+                self.assertLess(abs(x[0]) + abs(x[-1]), 0.01)
+
     def test_glide_refused(self):
         with self.assertRaises(ValueError):
             S.droid(SR, random.Random(1), kind="readout", glide=0.9)

@@ -1763,7 +1763,8 @@ def droid(sr, rng, seconds=2.0, kind="chatter", rate=8.0, lo=300.0, hi=3500.0, g
     for f, a, t in zip(freqs, levels, throat):
         ph += f / sr
         out.append(math.sin(2 * math.pi * ph) * a * t)
-    out = _finish(out, sr, fade_ms=10, attack_ms=2)
+    # every readout step rises from zero and falls back to it, so a fade on top would only make the loop's join longer than the others
+    out = _finish(out, sr, fade_ms=0, attack_ms=0) if kind == "readout" else _finish(out, sr, fade_ms=10, attack_ms=2)
     return out + [0.0] * (n - len(out))  # _finish trims quiet ends; the asked length stays
 
 
