@@ -2,6 +2,10 @@
 
 What was learned on the way: [LEARNINGS.md](LEARNINGS.md); test runs: [TESTS.md](TESTS.md); the rules themselves: [SKILL.md](SKILL.md); sources: [RESEARCH.md](RESEARCH.md).
 
+## 0.33.2, 2026-12-23
+
+- `sfx.py` gives ffmpeg no standard input. Because: ffmpeg reads key presses from the input it inherits. In a shell loop such as `while read f; do ... "$f"; done` it took file names out of the list (of five names two were left), and a `q` in there ended a file early with exit code 0; `sfx.py check` read 824 of 2,400 seconds.
+
 ## 0.33.1, 2026-12-23
 
 - `sfx.py --help` lists every command once, one per line. `patch`, `fit` and `daw` were missing from the list, `voices` stood in it twice, and sixteen commands shared a line with another one, so a program that reads the list missed them.
