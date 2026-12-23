@@ -461,12 +461,12 @@ def prepare_source(path, seconds=None):
     peak = max((abs(v) for c in au.channels for v in c), default=0.0)
     if not math.isfinite(peak) or peak < 1e-4:
         raise Fail("%s is silent: there is nothing to follow" % path)
-    lift = max(0.0, -3.0 - A.db(peak)) if A.db(peak) < -6.0 else 0.0  # a quiet source is lost in the noise
-    want = max(1.0, au.seconds if seconds is None else seconds)
-    if not want <= 380:
-        raise Fail("Stable Audio 3 makes at most 380 s, not %g: cut the source or pass --seconds" % want)
+    lift = max(0.0, -6.0 - A.db(peak))  # a quiet source is lost in the noise
+    want = au.seconds if seconds is None else seconds
+    if not 0 < want <= 380:
+        raise Fail("Stable Audio 3 makes up to 380 s, not %g: cut the source or pass --seconds" % want)
     frame = SA3_FRAME * au.sr / 44100.0
-    n = int(math.ceil(math.ceil(round(want * au.sr / frame, 6)) * frame))
+    n = int(math.ceil(math.ceil(round(max(1.0, want) * au.sr / frame, 6)) * frame))
     k = A.undb(lift)
     ch = [[v * k for v in c[:n]] + [0.0] * (n - len(c)) for c in (au.channels * 2)[:2]]  # mono fails in the encoder
     return A.Audio(au.sr, ch), round(lift, 2)

@@ -158,7 +158,7 @@ On a pilot film shot, a layered mix beat the film's own generated sound in one b
 ## Variation sets
 
 - One source with `vary`: pitch and gain only, so one attack. It may still machine-gun.
-- Better: several takes through `vary`, or split into segments and swap layers.
+- Better: several takes through `vary`, or split into segments and swap layers. With SA3, `gen --from picked.flac` makes those takes from the one you picked ([routes.md](routes.md#start-from-a-sound-gen---from)).
 - Tails: a set whose takes ring out for clearly different times (one dry, one in a hall) reads as two palettes. Listen for it; `set` does not measure it.
 - Start points, conventions not standards: 5 or more for frequent sounds, pitch +/-1 semitone, volume +/-1.5 dB, no immediate repeat. Noisy impacts take wider pitch; tonal and vocal sounds narrower.
 
