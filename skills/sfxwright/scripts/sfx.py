@@ -4,37 +4,47 @@
 Standard-library Python 3.9+. ffmpeg is needed only for non-WAV input, stretch, convolve and lossy delivery. ComfyUI is
 needed only for `gen`; without it, `gen --workflow-out` writes the workflow to hand over, and `synth` still works.
 
-  doctor    what is installed and reachable, and which routes that allows
-  init      start a project's sounds.json          add      add a sound to the list
-  validate  check the list against the format      status   one line per sound
-  plan      variation matrix: axes to file counts, with cheaper shapes side by side
-  synth     render a procedural recipe             gen      render through a reachable ComfyUI
-  library   record the source and licence of a found or recorded file
-  register  attach files and their provenance to a sound in the list
-  check     per-file readings and flags            set      one variation set: duplicates, outliers, level
-  tone      the steadiest quiet stretch of a recording, and a fill made from it
-  pop       add a 2-pop at head and tail (one frame of 1 kHz, 2 s clear of the programme), or verify one
-  timing    a sequence: are the hits too evenly spaced or too alike
-  compare   a reference against its re-encoded or re-synthesized copy: band error over time, envelope, spectrum
-  find      search a library by sound: files, or takes inside long files, ranked by likeness to a query
-  degrade   plant a known fault, to test the checks
-  edit      trim, fade, gain, pitch, stretch, reverse, convolve, dc, tidy, softclip, highpass, lowpass, bell
-  layer     stack parts with offsets, aligned on their peaks
-  vary      a variation set from one or more sources
-  sequence  place single hits into a walk or run with uneven timing
-  loop      make a seamless loop and score the seam
-  place     lay sounds on a timeline by their sync points and report frame errors
-  scene     move sources through a room by a plan: pan, distance, reverb send (stereo)
-  onsets    onset times; --truth scores recall per SNR band     mixtest  known-placement mixes for that
-  avsync    sound against picture: audio onsets vs video motion, lag and match rate (needs ffmpeg)
+  doctor        what is installed and reachable, and which routes that allows
+  init          start a project's sounds.json
+  add           add a sound to the list
+  validate      check the list against the format
+  status        one line per sound
+  plan          variation matrix: axes to file counts, with cheaper shapes side by side
+  synth         render a procedural recipe
+  patch         render, validate, check or randomize a synth patch (JSON); starters copies examples
+  fit           fit a synth patch to a recorded sound, so it can be varied and rendered again
+  daw           find Audacity, LMMS or Ardour; export takes as their project files; embed bext provenance
+  gen           render through a reachable ComfyUI
+  library       record the source and licence of a found or recorded file
+  register      attach files and their provenance to a sound in the list
+  check         per-file readings and flags
+  set           one variation set: duplicates, outliers, level
+  tone          the steadiest quiet stretch of a recording, and a fill made from it
+  pop           add a 2-pop at head and tail (one frame of 1 kHz, 2 s clear of the programme), or verify one
+  timing        a sequence: are the hits too evenly spaced or too alike
+  compare       a reference against its re-encoded or re-synthesized copy: band error over time, envelope, spectrum
+  find          search a library by sound: files, or takes inside long files, ranked by likeness to a query
+  onsets        onset times; --truth scores recall per SNR band
+  mixtest       a mix with known placements to try onsets on: mix.wav and truth.json
+  degrade       plant a known fault, to test the checks
+  edit          trim, fade, gain, pitch, stretch, reverse, convolve, dc, tidy, softclip, highpass, lowpass, bell
+  layer         stack parts with offsets, aligned on their peaks
+  vary          a variation set from one or more sources
+  sequence      place single hits into a walk or run with uneven timing
+  loop          make a seamless loop and score the seam
+  place         lay sounds on a timeline by their sync points and report frame errors
+  scene         move sources through a room by a plan: pan, distance, reverb send (stereo)
+  avsync        sound against picture: audio onsets vs video motion, lag and match rate (needs ffmpeg)
   record-sheet  a recording plan for the sounds someone will record
-  finish    level and format per destination       name     build or test a file name
-  level     level a set to one loudness: partial pull to a target, peak-safe, per-file offsets
-  sheet     waveform PNG for looking               review   one clip to listen to, with times
-  doc       cue sheet, implementation sheet or credits, from the list
-  ship      can this project ship these sounds?    budget   disk and memory estimate per category
-  voices    replay a game's play calls against a voice pool: which sounds it drops, and which pool drops none
-  voices    replay a log of play calls against a voice pool: which sounds are lost, how many voices are enough
+  finish        level and format per destination
+  name          build or test a file name
+  level         level a set to one loudness: partial pull to a target, peak-safe, per-file offsets
+  sheet         waveform PNG for looking
+  review        one clip to listen to, with times
+  doc           cue sheet, implementation sheet or credits, from the list
+  ship          can this project ship these sounds?
+  budget        disk and memory estimate per category
+  voices        replay a game's log of play calls against a voice pool: which sounds it drops, how many voices are enough
 """
 import argparse
 import csv
@@ -64,7 +74,7 @@ import sfx_daw as DAW  # noqa: E402
 import sfx_fit as FIT  # noqa: E402
 import sfx_voices as VO  # noqa: E402
 
-VERSION = "0.33.0"
+VERSION = "0.33.1"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")
@@ -2607,8 +2617,10 @@ def build_parser():
     p.add_argument("--version", action="version", version=VERSION)
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    def add(name, fn, **kw):
-        c = sub.add_parser(name, **kw)
+    about = dict(re.findall(r"(?m)^  ([a-z][a-z-]+) +(\S.*)$", __doc__))
+
+    def add(name, fn):
+        c = sub.add_parser(name, description=about.get(name))
         c.set_defaults(fn=fn)
         return c
 
@@ -2677,7 +2689,7 @@ def build_parser():
     c.add_argument("--range", type=int, metavar="N", help="expressive range over seeds 1..N; writes nothing")
     for k, h in (("hs", "sea: significant wave height m"), ("tp", "sea: peak period s"), ("wind", "sea: wind U10 m/s"), ("foam", "sea: whitecap cover 0..1"), ("seconds", "length s")):
         c.add_argument("--" + k, type=float, help=h)
-    c = add("patch", cmd_patch, help="render, validate, check or randomize an sfxwright-patch JSON; starters copies examples")
+    c = add("patch", cmd_patch)
     c.add_argument("action", choices=("render", "validate", "check", "randomize", "starters"))
     c.add_argument("patch", nargs="?")
     c.add_argument("--out")
@@ -2685,7 +2697,7 @@ def build_parser():
     c.add_argument("--amount", type=float, default=0.3, help="randomize: 0..1 of the way to a random point in each range")
     c.add_argument("--sr", type=int)
     c.add_argument("--mp4", help="render: also write a waveform-playhead MP4 (needs ffmpeg)")
-    c = add("fit", cmd_fit, help="fit a synth patch to a recorded sample, so it can be varied and regenerated")
+    c = add("fit", cmd_fit)
     c.add_argument("file")
     c.add_argument("--out")
     c.add_argument("--name")
@@ -2693,7 +2705,7 @@ def build_parser():
     c.add_argument("--quick", action="store_true", help="one layer, no refinement")
     c.add_argument("--floor", action="store_true", help="render seeds 11 and 12, report their distance as the floor and the excess above it")
     ov(c)
-    c = add("daw", cmd_daw, help="find Audacity, LMMS or Ardour; export takes as their project files; embed bext provenance")
+    c = add("daw", cmd_daw)
     c.add_argument("action", choices=("detect", "export", "open", "bext"))
     c.add_argument("files", nargs="*")
     c.add_argument("--to", choices=("audacity", "lmms", "ardour", "all"), default="all")
@@ -2756,7 +2768,7 @@ def build_parser():
     c.add_argument("files", nargs="+")
     c.add_argument("--force", action="store_true", help="the set spans a force axis: flag FORCE_GAIN_ONLY when the louder takes are not brighter")
     add("timing", cmd_timing).add_argument("file")
-    c = add("find", cmd_find, help="rank a library by how close each sound is to a query sound")
+    c = add("find", cmd_find)
     c.add_argument("query", help="the sound to match: a take, a sketch or a vocal imitation")
     c.add_argument("library", nargs="+", help="folders (searched with subfolders) or files")
     c.add_argument("--top", type=int, default=10)
@@ -2772,13 +2784,13 @@ def build_parser():
     c.add_argument("--floor", type=float, default=50.0, help="dB under the reference's loudest band cell that still counts")
     c.add_argument("--seconds", type=float, default=30.0, help="compare at most this much from the start")
     c.add_argument("--model-floor", metavar="TEST2", help="a second render of TEST with another seed: report the floor and judge the excess")
-    c = add("onsets", cmd_onsets, help="onset times; with --truth, recall per SNR band, precision and timing error")
+    c = add("onsets", cmd_onsets)
     c.add_argument("file")
     c.add_argument("--truth", help="truth.json from mixtest")
     c.add_argument("--tol-ms", type=float, default=30.0)
     c.add_argument("--merge-ms", type=float, default=100.0)
     c.add_argument("--rise-db", type=float, default=10.0, help="dB the level must jump over its local median; 10 from known-placement mixes, see references/thresholds.md")
-    c = add("mixtest", cmd_mixtest, help="lay one-shots over a bed at known times and SNR: mix.wav and truth.json")
+    c = add("mixtest", cmd_mixtest)
     c.add_argument("--hits", required=True, help="a folder of one-shot WAVs, or one WAV")
     c.add_argument("--bed", required=True)
     c.add_argument("--snr", default="-9,-3,3,9", help="dB values, cycled over the hits")

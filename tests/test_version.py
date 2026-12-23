@@ -24,9 +24,11 @@ class Version(unittest.TestCase):
         head, part = out.split("positional arguments:", 1)
         names = re.sub(r"\s", "", re.search(r"\{([^}]*)\}", part).group(1)).split(",")
         self.assertGreater(len(names), 30)
-        for name in names:
-            told = re.search(r"(?m)(?:^  |   )%s  +\S" % re.escape(name), head) or re.search(r"(?m)^    %s(?:  +\S| *\n {10,}\S)" % re.escape(name), part)
-            self.assertTrue(told, name)
+        listed = re.findall(r"(?m)^  ([a-z][a-z-]+) +\S", head)
+        self.assertEqual(sorted(listed), sorted(names), "one command per line, each once")
+        one = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "skills/sfxwright/scripts/sfx.py"), "loop", "--help"],
+                             capture_output=True, text=True, encoding="utf-8").stdout
+        self.assertIn("make a seamless loop", one)
 
 
 if __name__ == "__main__":
