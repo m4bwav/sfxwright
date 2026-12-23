@@ -4,7 +4,7 @@ What was learned on the way: [LEARNINGS.md](LEARNINGS.md); test runs: [TESTS.md]
 
 ## 0.33.1, 2026-12-23
 
-- `sfx.py --help` lists every command once, one per line. `patch`, `fit` and `daw` were missing from the list, `voices` stood in it twice, and fourteen commands shared a line with another one, so a program that reads the list missed them.
+- `sfx.py --help` lists every command once, one per line. `patch`, `fit` and `daw` were missing from the list, `voices` stood in it twice, and sixteen commands shared a line with another one, so a program that reads the list missed them.
 - Each command's own `--help` starts with the same sentence.
 
 ## 0.33.0, 2026-12-22
