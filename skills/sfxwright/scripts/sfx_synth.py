@@ -1887,15 +1887,44 @@ ROBOT_KNOWN = set("a an the of from by in on at to for and with its it itself th
                   "quiet soft short long quick old new vintage retro futuristic scifi sci fi alien "
                   "space spaceship starship ship bridge terminal helper sidekick companion pet style type like effect effects game loop looping data wordless "
                   "electronic digital blinking busy".split()) | (ROBOT_FEEL - ROBOT_VOICE)
+# Things with a sound of their own. After "robot whistling" or "robot beeping" one of these is what sounds: a "robot whistling old
+# kettle" is a kettle. Any other word there leaves the sound with the robot. Words in -er, -or, -phone, -bird and so on count by their form.
+SOUNDERS = set("""
+kettle teapot samovar microwave oven stove fridge washing vacuum faucet tap sink drain bath bathtub shower toilet pipe pipeline sewer furnace machine
+appliance alarm door gate lock hinge radio television tv fax keyboard laptop till fan dashboard atm kiosk metronome treadmill lift escalator crosswalk
+crossing traffic sonar radar gadget toy doll siren horn foghorn car van lorry bus tram train locomotive engine motorbike bike moped crane forklift
+ambulance ferry submarine jet drone rocket missile taxi vehicle sparrow robin finch canary budgie parakeet parrot cockatiel crow raven magpie jay thrush lark wren
+starling swallow dove pigeon owl hawk eagle kestrel falcon gull seagull duck duckling goose geese turkey chicken hen cockerel chick penguin
+nightingale cricket cicada bee wasp fly mosquito insect bug beetle frog toad gecko lizard snake dog puppy wolf wolves fox cat kitten lion bear monkey
+chimp chimpanzee ape gorilla squirrel chipmunk marmot mouse mice rat pig sheep lamb goat cow horse donkey dolphin whale orca seal bat animal creature
+troll man woman men women boy girl child children kid baby babies infant person people crowd audience guest neighbour student choir soprano monk
+priest drunk referee coach shepherd postman couple family teeth tooth stomach belly tummy nose wind draft draught breeze brook stream creek pond lake
+fountain spring volcano lava swamp mud waterfall rain storm sea ocean leaves water aquarium tank flute piccolo bagpipe harmonica ocarina organ violin
+guitar piano trumpet chime harp drum kazoo drill saw pump turbine valve vent steam gas leak tyre tire balloon firework bottle grenade bomb arrow
+bullet shell torpedo""".split())
+SOUNDER_FORM = re.compile(r".{2,}(er|or|phone|bird|kettle|watch|clock|bell|boat|plane|cycle|truck|tone)|clock|watch|phone|bird|bell|boat|plane|truck")
+NOT_SOUNDERS = set("""answer stinger filler opener closer filter chapter character layer power computer danger anger wonder laughter cheer whisper
+stutter flutter glitter number order letter corner error terror horror minor major color humor favor indoor outdoor underwater after another other either neither
+rather together whenever however forever never ever under over upper lower inner outer super hyper proper eager sober clever tender bitter silver later
+longer shorter louder quieter softer faster slower quicker higher deeper closer nearer further farther harder lighter heavier weaker stronger brighter
+darker bigger smaller better angrier happier sadder calmer center monotone semitone overtone undertone""".split())
+# Where a noun phrase ends: what comes after these is where, when or with whom.
+PHRASE_END = set("""a an the its his her their our my your some any this that these those it itself him himself herself them themselves about above across
+after against along alongside amid amidst among amongst around as aboard at atop before behind below beneath beside besides between beyond but by despite
+down during except for from if in inside into like near nearby next of off on onto or and out outside over past per round since so than then through
+throughout till to toward towards under underneath until up upon via when whenever where while with within without because""".split())
 
 
 def _ask_droid(low):
-    """(params, matched words) when the words ask for robot babble or computer tones, else None."""
+    """(params, matched words) when the words ask for robot babble or computer tones, (None, [word]) when that word takes the robot's sound away, else None."""
     low = re.sub(r"\b(without|with no|no)( any)? words\b", "wordless", low)
     low = re.sub(r"\bread[\s-]outs?\b", "readout", low)
-    toks = re.findall(r"[a-z0-9]+", re.sub(r"\bcontrol panel\b", "console", low))
-    if any(ROBOT_SPEECH.fullmatch(t) for t in toks):
-        return None
+    low = re.sub(r"\bcontrol panel\b", "console", low)
+    at = list(re.finditer(r"[a-z0-9]+", low))
+    toks = [m.group() for m in at]
+    # a comma, colon, bracket or free-standing dash after token i ends the phrase; "one-shot" and "robot's" do not
+    ends = [bool(re.search(r"[^\w\s'\u2019-]|\s-|-\s|--", low[m.end():n.start()])) for m, n in zip(at, at[1:])] + [True]
+    speech = next((t for t in toks if ROBOT_SPEECH.fullmatch(t)), None)
     talk = [bool(ROBOT_TALK.fullmatch(t)) for t in toks]
     fits = [t in ROBOT_KNOWN for t in toks]
     near = [f or t in ROBOT_VOICE for f, t in zip(fits, toks)]  # "robot voice, wordless"
@@ -1908,18 +1937,34 @@ def _ask_droid(low):
             if not near[j]:
                 return None
 
+    def taken_by(j):
+        """The thing that makes the sound at j in the robot's place ("kettle" in "robot whistling old kettle"), else None."""
+        while not ends[j] and talk[j + 1]:
+            j += 1
+        for k in range(j + 1, len(toks)) if toks[j].endswith("ing") else ():
+            if ends[k - 1] or toks[k] in PHRASE_END:
+                break
+            forms = {toks[k], re.sub(r"s$", "", toks[k]), re.sub(r"es$", "", toks[k])}
+            if forms & SOUNDERS or (not forms & NOT_SOUNDERS and not talk[k] and any(SOUNDER_FORM.fullmatch(f) for f in forms)):
+                return toks[k]
+
     rate = next(({"rate": ROBOT_MOODS[t]} for t in toks if t in ROBOT_MOODS), {})
     for i, t in enumerate(toks):
         if t in ROBOTS and not (i and toks[i - 1] in ("no", "not", "without")):
             j = reach(i, lambda j: talk[j])
             if j is not None:
-                return dict(rate, kind="chatter"), {t, toks[j]}
+                other = speech or taken_by(j)
+                return (None, [other]) if other else (dict(rate, kind="chatter"), {t, toks[j]})
+        if speech:
+            continue
         if talk[i] and toks[i + 1:i + 2] and toks[i + 1] in ("of", "from", "by"):
             j = reach(i + 1, lambda j: toks[j] in ROBOTS)
             if j is not None and all(fits[j + 1:j + 2]):
                 return dict(rate, kind="chatter"), {t, toks[j]}
         if talk[i] and t.endswith("ing") and toks[i + 1:i + 2] and toks[i + 1] in ROBOTS and all(fits[i + 2:i + 3]):
             return dict(rate, kind="chatter"), {t, toks[i + 1]}  # "a beeping robot", not "a whistling robot kettle"
+    if speech:
+        return None
     names = [t for t in toks if t in ROBOTS]
     feel = set(toks) & ROBOT_FEEL
     if names and feel and names[0][:7] != "android" and all(f or t in ROBOTS for f, t in zip(near, toks)):
@@ -1970,10 +2015,13 @@ def ask(words):
         if hit and (best is None or score > best[0]):
             best = (score, recipe, chosen, sorted(set(used)))
     blocked = sorted(tset & ASK_CANNOT)
-    droid_pick = None if blocked else _ask_droid(low)
+    params, words = (None if blocked else _ask_droid(low)) or (None, [])
     # another recipe keeps the request unless all it saw was the robot's own beep, chirp or blip
-    if droid_pick and (not best or all(t in droid_pick[1] or ROBOT_TALK.fullmatch(t) for t in best[3])):
-        return {"ok": True, "recipe": "droid", "params": droid_pick[0], "matched": sorted(droid_pick[1])}
+    if words and (not best or all(params and t in words or ROBOT_TALK.fullmatch(t) for t in best[3])):
+        if params:
+            return {"ok": True, "recipe": "droid", "params": params, "matched": sorted(words)}
+        return {"ok": False, "error": "no recipe does %r; use gen or a library. If the robot itself makes the sound, without words, use droid" % words[0],
+                "nearest": {"recipe": "droid", "params": {"kind": "chatter"}}}
     if blocked:
         nearest = None
         if best:
