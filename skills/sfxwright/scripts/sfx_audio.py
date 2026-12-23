@@ -50,7 +50,7 @@ def run_ffmpeg(args):
     exe = ffmpeg()
     if not exe:
         raise AudioError("ffmpeg not found; this step needs it (use WAV input, or install ffmpeg)")
-    r = subprocess.run([exe, "-hide_banner", "-loglevel", "error", "-y"] + args, capture_output=True, text=True)
+    r = subprocess.run([exe, "-hide_banner", "-loglevel", "error", "-y"] + args, capture_output=True, text=True, stdin=subprocess.DEVNULL)
     if r.returncode:
         raise AudioError("ffmpeg failed: " + r.stderr.strip()[:400])
 
@@ -274,7 +274,7 @@ def video_motion(path, fps, w=64, h=36):
     if not exe:
         raise AudioError("ffmpeg not found; avsync needs it to read video frames")
     r = subprocess.run([exe, "-hide_banner", "-loglevel", "error", "-i", str(path), "-an", "-vf",
-                        "fps=%s,scale=%d:%d,format=gray" % (fps, w, h), "-f", "rawvideo", "-"], capture_output=True)
+                        "fps=%s,scale=%d:%d,format=gray" % (fps, w, h), "-f", "rawvideo", "-"], capture_output=True, stdin=subprocess.DEVNULL)
     if r.returncode:
         raise AudioError("ffmpeg failed: " + r.stderr.decode("utf-8", "replace").strip()[:400])
     n = w * h

@@ -74,7 +74,7 @@ import sfx_daw as DAW  # noqa: E402
 import sfx_fit as FIT  # noqa: E402
 import sfx_voices as VO  # noqa: E402
 
-VERSION = "0.33.1"
+VERSION = "0.33.2"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")
@@ -783,7 +783,7 @@ def seam_for(path, audio):
     if mw:
         import subprocess
         try:
-            r = subprocess.run([sys.executable, str(mw), "seam", str(path)], capture_output=True, text=True, timeout=60)
+            r = subprocess.run([sys.executable, str(mw), "seam", str(path)], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
             row = json.loads(r.stdout)["files"][0]
             for k in ("seam", "ratio", "score", "jump_ratio", "seam_ratio"):
                 if isinstance(row.get(k), (int, float)):
