@@ -69,7 +69,7 @@ SA3 can start from a sound instead of from noise. The file is noised part of the
 
 1. Draw it as a patch: one `noise` layer with a `bp` filter per stroke. `start_s` and `length_s` set the time, `cutoff_hz` the pitch, `filter.env` a slide, `env` the shape ([patch.md](patch.md)). `sequence`, any `synth` recipe or a sound made with the mouth work too. A mouth recording is the speaker's own: record it with `library FILE --type recording --licence own` first.
 2. `gen "three knocks on a wooden door, close-up" --from strokes.wav --takes 6`. The words name the source and the material, not the timing.
-3. `--change 0.5` to 0.6 keeps the timing and already sounds unlike the strokes. At 0.7 hits start to go missing or get added, above 0.8 the sketch is ignored. Draw the tails too: at 0.5 a bell rings as long as its stroke.
+3. `--change 0.5` to 0.6 keeps the timing. The average colour moves from the strokes towards what the words alone give, but not always far: gravel steps stayed nearer to the strokes. At 0.7 hits start to go missing or get added, above 0.8 the sketch is ignored. Draw the tails too: at 0.5 a bell rings as long as its stroke.
 
 **A set of variations from the take you picked.** `gen --from picked.flac --takes 6` reuses the prompt on record. Each take gets an attack of its own, which `vary` cannot do, and stays closer to the pick in timing and colour than new seeds do. Keep the words: with an empty prompt (`gen ""`, the advice for loops of music) one-shots drifted in colour and level. `--change 0.3` for closer copies. Then `set`, and `level` when the levels differ. A varied loop needs `loop` again.
 

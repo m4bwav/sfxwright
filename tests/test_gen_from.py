@@ -52,6 +52,17 @@ class Source(Base):
             with self.assertRaisesRegex(sfx.Fail, "silent"):
                 sfx.prepare_source(self.d / f)
 
+    def test_only_the_part_that_is_sent_sets_the_level(self):
+        wave = [0.02 * math.sin(i / 10) for i in range(44100)]
+        for name, start in (("quiet", wave), ("silent", [0.0] * 44100)):
+            A.write_wav(self.d / (name + ".wav"), A.Audio(44100, [start + [0.9 * math.sin(i / 10) for i in range(88200)]]))
+        au, lift = sfx.prepare_source(self.d / "quiet.wav", 1)
+        self.assertAlmostEqual(lift, 28, delta=0.1)
+        self.assertAlmostEqual(A.db(max(au.channels[0][:44000])), -6, places=1)
+        self.assertEqual(sfx.prepare_source(self.d / "quiet.wav")[1], 0)
+        with self.assertRaisesRegex(sfx.Fail, "silent"):
+            sfx.prepare_source(self.d / "silent.wav", 1)
+
     def test_seconds_cuts_pads_and_has_a_limit(self):
         f = self.tone(3.0)
         self.assertAlmostEqual(sfx.prepare_source(f, 1.5)[0].seconds, 1.5, delta=0.1)

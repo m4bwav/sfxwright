@@ -445,7 +445,7 @@ def cmd_doctor(a):
 # ComfyUI cuts it from a schedule of int(steps / denoise) steps, so with 8 steps 0.89 and up is pure noise, the source
 # is ignored without a word, and 0.5 means a noise level of 0.67.
 SA3_SHIFT = 2.0  # ComfyUI's timestep shift for Stable Audio 3
-SA3_FRAME = 4096  # samples at 44.1 kHz in one latent frame; the encoder drops a part of a frame at the end
+SA3_FRAME = 4096  # samples at 44.1 kHz in one latent frame; the encoder cuts what is over whole frames off, half at each end
 
 
 def noise_levels(change, steps):
@@ -458,17 +458,19 @@ def noise_levels(change, steps):
 def prepare_source(path, seconds=None):
     """The file as the model's encoder wants it: stereo, whole frames, at least 1 s, loud enough to be followed."""
     au = A.read_audio(path)
-    peak = max((abs(v) for c in au.channels for v in c), default=0.0)
-    if not math.isfinite(peak) or peak < 1e-4:
-        raise Fail("%s is silent: there is nothing to follow" % path)
-    lift = max(0.0, -6.0 - A.db(peak))  # a quiet source is lost in the noise
-    want = au.seconds if seconds is None else seconds
+    want = (au.seconds or 1.0) if seconds is None else seconds
     if not 0 < want <= 380:
         raise Fail("Stable Audio 3 makes up to 380 s, not %g: cut the source or pass --seconds" % want)
     frame = SA3_FRAME * au.sr / 44100.0
     n = int(math.ceil(math.ceil(round(max(1.0, want) * au.sr / frame, 6)) * frame))
+    used = int(math.ceil(want * au.sr))  # not to the end of the last frame, where the next sound may start
+    sent = [c[:used] for c in (au.channels * 2)[:2]]  # mono fails in the encoder
+    peak = max((abs(v) for c in sent for v in c), default=0.0)
+    if not math.isfinite(peak) or peak < 1e-4:
+        raise Fail("%s is silent%s: there is nothing to follow" % (path, "" if seconds is None else " in the part that is used"))
+    lift = max(0.0, -6.0 - A.db(peak))  # a quiet source is lost in the noise
     k = A.undb(lift)
-    ch = [[v * k for v in c[:n]] + [0.0] * (n - len(c)) for c in (au.channels * 2)[:2]]  # mono fails in the encoder
+    ch = [[v * k for v in c] + [0.0] * (n - len(c)) for c in sent]
     return A.Audio(au.sr, ch), round(lift, 2)
 
 
