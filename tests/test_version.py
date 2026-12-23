@@ -16,6 +16,18 @@ class Version(unittest.TestCase):
         skill = (ROOT / "skills/sfxwright/SKILL.md").read_text(encoding="utf-8")
         self.assertEqual(re.search(r"^  version: (.+)$", skill, re.M).group(1).strip(), want)
 
+    def test_help_explains_every_command(self):
+        import subprocess
+        import sys
+        out = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "skills/sfxwright/scripts/sfx.py"), "--help"],
+                             capture_output=True, text=True, encoding="utf-8").stdout
+        head, part = out.split("positional arguments:", 1)
+        names = re.sub(r"\s", "", re.search(r"\{([^}]*)\}", part).group(1)).split(",")
+        self.assertGreater(len(names), 30)
+        for name in names:
+            told = re.search(r"(?m)(?:^  |   )%s  +\S" % re.escape(name), head) or re.search(r"(?m)^    %s(?:  +\S| *\n {10,}\S)" % re.escape(name), part)
+            self.assertTrue(told, name)
+
 
 if __name__ == "__main__":
     unittest.main()
