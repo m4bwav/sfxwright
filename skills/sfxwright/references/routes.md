@@ -63,7 +63,7 @@ So ask for one source doing one thing, and describe change (falling, approaching
 ## Start from a sound (`gen --from`)
 
 <!-- harvestwright: stable-audio-uses-14 https://artintech.substack.com/p/14-unconventional-uses-of-stable blog - 2026-12-23 -->
-SA3 can start from a sound instead of from noise. The file is noised part of the way, by `--change` (0 to 1), and made new from there. Two uses (after Pons, *14 unconventional ways to use Stable Audio 3*, and the experiments by Parviainen he shows). Judged by measurements and spectrograms, not by ear:
+SA3 can start from a sound instead of from noise. The file is noised part of the way, by `--change` (0 to 1), and made new from there. Two uses (after Pons, *14 unconventional uses of Stable Audio 3*, and the experiments by Parviainen he shows). Judged by measurements and spectrograms, not by ear:
 
 **A sketch gives the timing, the words give the sound.** This does what words cannot order: when each hit falls, which comes first, a slow swell, a pitch curve. With words alone the model put the hits where it liked, and two sounds came out as one.
 
