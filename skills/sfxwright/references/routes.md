@@ -73,7 +73,7 @@ SA3 can start from a sound instead of from noise. The file is noised part of the
 
 **A set of variations from the take you picked.** `gen --from picked.flac --takes 6` reuses the prompt on record. Each take gets an attack of its own, which `vary` cannot do, and stays closer to the pick in timing and colour than new seeds do. Keep the words: with an empty prompt (`gen ""`, the advice for loops of music) one-shots drifted in colour and level. `--change 0.3` for closer copies. Then `set`, and `level` when the levels differ. A varied loop needs `loop` again.
 
-The takes inherit the source's licence and records. A library whose terms restrict AI (Sonniss, most commercial packs) is refused. In a graph of your own: the encoder takes stereo only, a quiet file is not followed (raise it to about -6 dBFS), and KSampler's `denoise` is not the noise level. With 8 steps 0.5 means 0.67, and from 0.89 the source is ignored without a warning. Give the levels with `ManualSigmas` and `SamplerCustom`, as `gen` does.
+The takes inherit the source's licence and records. A library whose terms restrict AI (Sonniss, most commercial packs) is refused. `gen` raises a quiet source by its peak, so one loud click hides a quiet body and the takes do not follow it: take the click out or level the source first. In a graph of your own: the encoder takes stereo only, a quiet file is not followed (raise it to about -6 dBFS), and KSampler's `denoise` is not the noise level. With 8 steps 0.5 means 0.67, and from 0.89 the source is ignored without a warning. Give the levels with `ManualSigmas` and `SamplerCustom`, as `gen` does.
 
 ## Recipes (`synth`, no model)
 
