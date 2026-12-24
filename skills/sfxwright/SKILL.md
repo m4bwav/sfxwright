@@ -42,6 +42,7 @@ SFX synth retro --twice; SFX synth retro --range 12   # determinism; spread over
 SFX synth riser --param seconds=2 --param curve=3   # also downlifter, subdrop; --param shepard=1 for an endless rise
 SFX patch render patches/coin.json --out coin.wav   # JSON synth patch; also validate, check, randomize --seed N --amount 0.3, starters --out DIR
 SFX gen "heavy wooden crate dropped on concrete, dead room" --seconds 2 --takes 4 --out takes/ --name crate
+SFX gen --from picked.flac --takes 6   # variations of a take; gen "WORDS" --from sketch.wav: its timing and pitch curve, your words
 SFX library found.wav --licence cc0 --library Freesound --title "..." --url ...
 SFX library made.wav --type generated --model "NAME" --licence apache-2.0 --prompt "..." --seed 7   # made with a model outside this tool
 SFX find sketch.wav library/ --segments   # search a library by sound (a take, a sketch or a vocal imitation); takes inside long files too
