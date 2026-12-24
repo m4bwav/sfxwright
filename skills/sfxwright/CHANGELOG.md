@@ -2,6 +2,10 @@
 
 What was learned on the way: [LEARNINGS.md](LEARNINGS.md); test runs: [TESTS.md](TESTS.md); the rules themselves: [SKILL.md](SKILL.md); sources: [RESEARCH.md](RESEARCH.md).
 
+## 0.34.0, 2026-12-24
+
+- `gen --from FILE`: Stable Audio 3 starts from a sound instead of from noise. A sketch (noise strokes drawn as a patch, a recipe, a mouth sound) gives the timing and pitch curve while the words give the sound, and a picked take becomes a set of variations that each have their own attack. `--change` 0 to 1 sets how far from the source. Because: prompts cannot order timing, the order of two sounds or a swell, and `vary` keeps one attack. ComfyUI's `denoise` was no way to do it: with 8 steps it ignores the source from 0.89 up without a warning (after Jordi Pons, https://artintech.substack.com/p/14-unconventional-uses-of-stable; R-20261223-1). Nobody has listened to it yet.
+
 ## 0.33.3, 2026-12-23
 
 - `synth --ask`: when a thing with its own sound follows a robot's sound word ("robot whistling old kettle", "robot beeping two microwaves"), the request is refused, or gets that thing's recipe, instead of `droid`. The refusal names the thing and offers `droid`. A robot's own beep or chirp no longer falls back to a plain `beep` or `cricket`. Because: the thing is what sounds, and the same words in another order were already refused.
