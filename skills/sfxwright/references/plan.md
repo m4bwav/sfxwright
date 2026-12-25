@@ -68,12 +68,48 @@ For a stereo trailer or cinematic pass (a fly-by, an approach, a door across the
 ```
 
 - Keys are `[t, az_deg, el_deg, dist_m]`, interpolated in a straight line between keys and held past the ends; one key is a static source. Positive azimuth is left. Stereo cannot tell front from back: az 0 and 180 both sit centre.
-- Rooms: `dry` 0.22 s, `moderate` 0.5 s, `reverberant` 1.0 s RT60, `outdoor` none (band midpoints from the room classes of AMBIT, arXiv:2610.34415); `"rt60": s` overrides. The output runs one RT60 past `duration` so the tail is not cut.
+- Rooms: `dry` 0.22 s, `moderate` 0.5 s, `reverberant` 1.0 s RT60, `outdoor` none (band midpoints from the room classes of AMBIT, arXiv:2610.34415); `"rt60": s` overrides, and `0` or `null` is dry in every room. The output runs one RT60 past `duration` so the tail is not cut.
 - Per source: equal-power pan, gain 1/d past 1 m (4 m is 12 dB under 1 m), an air low-pass from 20 kHz at 1 m to 6 kHz at 50 m, and a reverb send that does not fall with distance, so far reads as far.
 - `"doppler": true` (per source, or for the whole plan) adds propagation delay, distance over 343 m/s. A source sounds late at distance (34 m is 0.1 s), and one moving at radial speed v shifts pitch by c/(c-v) coming and c/(c+v) going, within 1% in the tests (Reiss and McPherson, *Audio Effects*, ch. 10). It is off by default, so older plans render as before. Use it for pass-bys built from a steady loop; a recorded pass-by already has its Doppler.
 - The reverb return is one mono tail plus an all-pass side signal above 1 kHz, so L and R carry the same energy per band. Separate noise tails per channel pull a centred tone sideways. A steady tone above 1 kHz can still sit up to about 2 dB off centre from interference with the direct sound; that is a room effect, not a bug.
 - One place, one room: use the same `room` for every shot in a place and change it only when the scene moves. Makers of video sound models rarely do. A system that generates each source dry and gives every place its own room response matched the sound of two shots in the same place in 75 % of the clips, against 42 to 59 % for the others, and eleven listeners preferred it (3.5 of 5 against 2.9; RoomSFX, arXiv:2612.09564).
 - The report gives L/R dB (above 0 is left) and level per 0.5 s for the mix and per source, and `trim_db` when the mix was pulled under -1 dBFS peak. Check that a fly-by's L/R falls steadily before listening.
+
+### Heard from a camera or a head
+
+When the picture has a camera that moves, do not type keys: give the scene the camera's track and leave the sounds where they are in the world. Eight well-placed keys a source still miss the bearing by 2 to 19 degrees RMS on three test paths; the track is within 0.3 on the same ones, and one track serves every source.
+
+```
+{"duration": 6, "listener": {"file": "cam.csv", "fps": 24},
+ "sources": [{"file": "robin.wav", "pos": [17, -7, 9], "loop": true},
+             {"file": "cart.wav", "path": [[0, 4, 2, 0], [6, 30, 2, 0]]},
+             {"file": "breath.wav", "keys": [[0, 0, 0, 1]]}],
+ "events": [{"name": "jay", "files": ["jay1.wav", "jay2.wav"], "rate_per_min": 10, "pos": [-30, 34, 13]}]}
+```
+
+- **The track** has one row per film frame, row 0 at 0 s: `px py pz` the camera's place, `rx ry rz` its right-hand axis, `fx fy fz` its forward axis. CSV with that header (a `frame` column is allowed), or JSON `{"fps": 24, "frames": [[9 numbers], ...]}`. With the two axes no quaternion order, up axis or handedness has to be known. Everything stays in the axes and units of the program it came from, the sources too; `"metres_per_unit": 0.01` for centimetres.
+- **Export from Blender** (run in 5.3; follows cameras bound to markers; multiply by `s.unit_settings.scale_length` through `metres_per_unit`):
+
+```python
+import bpy, csv
+s = bpy.context.scene
+with open("cam.csv", "w", newline="") as f:
+    w = csv.writer(f)
+    w.writerow("frame px py pz rx ry rz fx fy fz".split())
+    for n in range(s.frame_start, s.frame_end + 1):
+        s.frame_set(n)
+        m = s.camera.matrix_world
+        w.writerow([n, *m.translation, *m.col[0].xyz, *(-m.col[2].xyz)])
+```
+
+- **From an engine**, per rendered frame (names from their manuals, not run here): Unity `transform.position`, `.right`, `.forward`; Godot `global_position`, `global_basis.x`, `-global_basis.z`; Unreal `GetActorLocation`, `GetActorRightVector`, `GetActorForwardVector`, in centimetres; three.js the `matrixWorld` columns 3, 0 and minus 2.
+- **First check:** each block of a world source in the report has `az` (left is positive) and `dist_m`. Compare one with the picture: a sound on the wrong side means a wrong column.
+- **A cut** is a jump in one row. The sound changes sides there within 10 ms; drawn as motion it sweeps across for a frame, and with `doppler` it chirps. Cuts are found from the track (1,194 of 1,200 in random camera moves, 1 false in 144,000 rows) and listed in the report. Set `"cuts": [48, 96]` (rows) to list them all by hand, or `[]` when there are none.
+  - Missed, so list them: a turn of less than 20 degrees on the spot, a jump of 0.3 m, and cuts in neighbouring rows (a shot of one frame). A `top_speed_mps` nobody drives is a missed cut.
+  - Found where there is none: poses held for two rows, from animation on twos or a physics tick slower than the frame rate. Above about 5 m/s at 24 or 30 fps (10 m/s at 60), or a turn of 240 degrees a second at 24, nearly every row then counts as a cut. A long `cuts` list in the report is the sign; set `"cuts": []`, or export a pose per frame.
+- `keys` still work and move with the head: breath, own steps. `"behind_db": 3` makes a sound straight behind that much quieter, a hint that stereo cannot give otherwise; a choice, not a measurement; default 0.
+- `"doppler": true` counts the listener's motion too. At walking speed it shifts pitch by 7 cents, at 10 m/s by 50, so leave it off for walks. It also delays: what is seen 34 m away is heard 0.1 s late, and a one-shot that sounds across a cut can be heard twice or lose a piece. Turn it off for such a sound.
+- A track shorter than the scene holds its last pose and says so under `warnings`.
 
 ## Ambience
 

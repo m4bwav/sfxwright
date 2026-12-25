@@ -276,22 +276,114 @@ SURFACES = {
     "metal": dict(beans=20, res=3800, pole=0.97, body="metal", grit=0.2),
     "grass": dict(beans=300, res=4300, pole=0.75, body=None, grit=1.0),
     "snow": dict(beans=500, res=2100, pole=0.8, body=None, grit=1.0),
+    "leaves": dict(litter=True),
 }
+STEP_PULSES = {  # seconds, then (weight, start, width) of each force pulse as shares of the step
+    "walk": (0.42, ((1.0, 0.0, 0.32), (0.55, 0.16, 0.42), (0.75, 0.36, 0.4))),
+    "run": (0.24, ((0.5, 0.0, 0.32), (0.5, 0.16, 0.42), (1.0, 0.36, 0.4))),
+    "sneak": (0.6, ((0.4, 0.0, 0.32), (0.5, 0.16, 0.42), (0.35, 0.36, 0.4)))}
+PAW_SECONDS = {"walk": 0.16, "run": 0.11, "sneak": 0.24}  # one contact, no heel and ball
+NAILS_ON = {"wood": 1.0, "stone": 1.0, "metal": 1.0, "gravel": 0.5}  # soft ground takes no clicks
+LITTER = {  # ((s, weight) of each contact), then rise and decay in s of the leaves it moves
+    "walk": (((0.0, 1.0), (0.17, 0.75)), 0.05, 0.085), "run": (((0.0, 1.0), (0.06, 0.8)), 0.025, 0.05),
+    "sneak": (((0.0, 0.7), (0.2, 1.0), (0.36, 0.6)), 0.09, 0.1), "paw": (((0.0, 1.0),), 0.012, 0.045)}
 
 
-def footstep(sr, rng, surface="gravel", weight=0.6, state="walk"):
-    """One step: heel, then ball, as three force pulses (heel, outstep, ball) driving a surface texture and a body thud."""
+# harvestwright: sqv-soft-surfaces https://github.com/Zambrini/squirrel-view-opus-5-6 tier A 2026-12-25
+def _add_ring(out, sr, i0, hz, tau, gain, phase):
+    """Add one tick: a decaying sine from sample i0, tau in s."""
+    if hz >= sr * 0.45:
+        return
+    r, step = math.exp(-1 / (tau * sr)), 2 * math.pi * hz / sr
+    for k in range(min(len(out) - i0, int(7 * tau * sr))):
+        out[i0 + k] += gain * math.sin(step * k + phase)
+        gain *= r
+
+
+def _litter(sr, rng, weight, contacts, rise, tau):
+    """Dry leaves: many brittle cracks, each a ring of 0.4 to 2 ms, spread over the whole step, over the rustle of the leaves
+    pushed aside. Crack count, rustle level and envelope were set on recordings of people walking in leaves, see RESEARCH.md."""
+    n = int((contacts[-1][0] + rise + 4.5 * tau) * sr)
+    env = [0.0] * n
+    for at, w in contacts:
+        for i in range(int(at * sr), n):
+            q = i / sr - at
+            env[i] += w * (q / rise if q < rise else math.exp((rise - q) / tau))
+    x = _lp(_lp(_hp(_hp(_noise(n, rng), 400.0, sr), 400.0, sr), 4000.0, sr), 4000.0, sr)
+    rms = math.sqrt(sum(v * v for v in x) / n) or 1.0
+    out = [0.25 * v / rms * e for v, e in zip(x, env)]
+    total = sum(w for _, w in contacts)
+    for at, w in contacts:
+        for _ in range(int(60 * (0.5 + weight) * w / total * rng.uniform(0.75, 1.25))):
+            i0 = int((at + rise * rng.random() + rng.expovariate(1 / tau)) * sr)
+            hz = min(11000.0, max(900.0, 3300.0 * math.exp(rng.gauss(0.0, 0.45))))
+            t, g = rng.uniform(0.0004, 0.0021), w * min(1.3, 10 ** rng.gauss(-0.62, 0.34))
+            _add_ring(out, sr, i0, hz, t, g, rng.uniform(0, 6.283))
+            _add_ring(out, sr, i0, hz * 1.63, t * 0.6, g * 0.5, rng.uniform(0, 6.283))
+    thud = [0.0] * n
+    _add_ring(thud, sr, 0, rng.uniform(110, 160), 0.02, 0.35 * weight, 0.0)
+    return _finish(_hold_peaks(_mix(n, (1.0, 0, out), (1.0, 0, thud)), sr), sr)
+
+
+def _hold_peaks(x, sr, crest_db=18.0):
+    """Turn single peaks down, 1 ms to each side, until none stands more than crest_db over the RMS. The loudest crack of a step
+    sets the peak and with it the level of the take; without this the takes of one set lie 3 to 7 dB apart."""
+    w, n = max(1, sr // 1000), len(x)
+    for _ in range(3):  # turning peaks down lowers the RMS a little too
+        top = math.sqrt(sum(v * v for v in x) / n) * 10 ** (crest_db / 20)
+        gain = [1.0] * n
+        for i, v in enumerate(x):
+            if abs(v) > top:
+                for j in range(max(0, i - w), min(n, i + w + 1)):
+                    gain[j] = min(gain[j], top / abs(v))
+        total = [0.0]
+        for g in gain:
+            total.append(total[-1] + g)
+        x = [v * (total[min(n, i + w + 1)] - total[max(0, i - w)]) / (min(n, i + w + 1) - max(0, i - w)) for i, v in enumerate(x)]
+    return x
+
+
+def _nails(sr, rng, n):
+    """The claws of one paw on hard ground: four to seven ticks within about 10 ms, then a short scratch."""
+    out = [0.0] * n
+    for _ in range(rng.randint(4, 7)):
+        i0, hz, g = int(min(0.03, rng.expovariate(1 / 0.0065)) * sr), rng.uniform(1900, 6200), rng.uniform(0.25, 1.0)
+        for mult, tau, k in ((1.0, 0.0024, 1.0), (1.47, 0.0016, 0.6), (2.13, 0.0009, 0.45)):
+            _add_ring(out, sr, i0, hz * mult, tau, g * k, rng.uniform(0, 6.283))
+    scratch = _hp(_lp(_noise(int(0.07 * sr), rng), 8000.0, sr), 1700.0, sr)
+    return _mix(n, (1.0, 0, out), (1.0, int(0.002 * sr), [0.2 * v * math.exp(-i / (0.02 * sr)) for i, v in enumerate(scratch)]))
+
+
+def footstep(sr, rng, surface="gravel", weight=0.6, state="walk", foot="shoe", claws=None):
+    """One step: heel, then ball, as three force pulses (heel, outstep, ball) driving a surface texture and a body thud.
+
+    foot="paw" is an animal's single, lighter contact; claws (0-1, 0.6 when left out) adds nail ticks on wood, stone, metal and gravel."""
     s = SURFACES.get(surface)
     if not s:
         raise ValueError("surface must be one of " + ", ".join(sorted(SURFACES)))
-    seconds = {"walk": 0.42, "run": 0.24, "sneak": 0.6}.get(state, 0.42)
+    if state not in STEP_PULSES:
+        raise ValueError("state must be one of " + ", ".join(sorted(STEP_PULSES)))
+    if foot not in ("shoe", "paw"):
+        raise ValueError("foot must be shoe or paw")
+    for name, v, top in (("weight", weight, 2), ("claws", claws, 1)):
+        if v is not None and not (isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= top):
+            raise ValueError("%s must be a number from 0 to %d" % (name, top))
+    if weight is None:
+        raise ValueError("weight must be a number from 0 to 2")
+    paw = foot == "paw"
+    if claws and not paw:
+        raise ValueError("claws needs foot=paw")
+    if claws and surface not in NAILS_ON:
+        raise ValueError("no claws are heard on %s; claws work on %s" % (surface, ", ".join(sorted(NAILS_ON))))
+    if s.get("litter"):
+        return _litter(sr, rng, weight, *LITTER["paw" if paw else state])
+    seconds, pulses = (PAW_SECONDS[state], ((1.0, 0.0, 0.8),)) if paw else STEP_PULSES[state]
     n = int(seconds * sr)
-    w = {"walk": (1.0, 0.55, 0.75), "run": (0.5, 0.5, 1.0), "sneak": (0.4, 0.5, 0.35)}.get(state, (1.0, 0.55, 0.75))
 
     def pulse(x):
         return abs(1.5 * (1 - x) * 3.3333 * (x ** 3 - x)) if 0 <= x <= 1 else 0.0
     force = [0.0] * n
-    for wt, start, width in ((w[0], 0.0, 0.32), (w[1], 0.16, 0.42), (w[2], 0.36, 0.4)):
+    for wt, start, width in pulses:
         for i in range(n):
             x = (i / n - start) / width
             force[i] += wt * pulse(x)
@@ -314,9 +406,11 @@ def footstep(sr, rng, surface="gravel", weight=0.6, state="walk"):
     tex = [v / top for v in tex]
     thump = _lp([force[i] * rng.uniform(-1, 1) for i in range(n)], 120 + 120 * (1 - weight), sr)
     top = max(abs(v) for v in thump) or 1.0
-    parts = [(s["grit"], 0, tex), (0.3 + 0.8 * weight, 0, [v / top for v in thump])]
+    parts = [(s["grit"], 0, tex), ((0.3 + 0.8 * weight) * (0.4 if paw else 1.0), 0, [v / top for v in thump])]
     if s["body"]:
-        parts.append((0.7, 0, modal(sr, rng, s["body"], hardness=0.35, size=1.2 + weight, seconds=seconds)))
+        parts.append((0.7, 0, modal(sr, rng, s["body"], hardness=0.35, size=(0.6 if paw else 1.2) + weight, seconds=seconds)))
+    if paw and surface in NAILS_ON:
+        parts.append(((0.6 if claws is None else claws) * NAILS_ON[surface], 0, _nails(sr, rng, n)))
     return _finish(_mix(n, *parts), sr)
 
 
@@ -1788,8 +1882,10 @@ ASK_RULES = [
     ("rain", {"rain", "raining", "rainy", "drizzle", "downpour", "raindrops", "shower"}, {},
      {"surface": {"roof": "hard", "tin": "hard", "window": "hard", "pavement": "hard", "car": "hard", "street": "hard",
                   "puddle": "water", "pond": "water", "lake": "water", "river": "water", "sea": "water"}}),
-    ("footstep", {"step", "steps", "footstep", "footsteps", "footfall", "walk", "walking", "run", "running", "sneak", "sneaking"}, {},
-     {"surface": {w: w for w in SURFACES}, "state": {"run": "run", "running": "run", "sneak": "sneak", "sneaking": "sneak"}}),
+    ("footstep", {"step", "steps", "footstep", "footsteps", "footfall", "walk", "walking", "run", "running", "sneak", "sneaking",
+                  "paws", "pawstep", "pawsteps"}, {},
+     {"surface": dict({w: w for w in SURFACES if w != "leaves"}, leaflitter="leaves"),
+      "foot": {w: "paw" for w in ("paw", "paws", "pawstep", "pawsteps", "dog", "cat", "wolf", "fox", "squirrel")}, "state": {"run": "run", "running": "run", "sneak": "sneak", "sneaking": "sneak"}}),
     ("retro", {"coin", "pickup", "laser", "jump", "powerup", "blip", "8bit", "chiptune", "arcade"}, {"kind": "coin"},
      {"kind": {"coin": "coin", "laser": "laser", "jump": "jump", "powerup": "powerup", "blip": "blip"}}),
     ("creak", {"creak", "creaky", "creaking", "hinge", "squeak"}, {}, {}),
@@ -1993,6 +2089,7 @@ def ask(words):
     low = re.sub(r"\bhi[\s-]*hats?\b", "hihat", low)
     low = re.sub(r"\bopen(ed)?[\s-]*hihat\b", "openhat", low)
     low = re.sub(r"\b(church|hand)[\s-]*bells?\b", r"\1bell", low)
+    low = re.sub(r"\bleaf[\s-]*litter\b|\b((dry|dead|fallen|autumn|crunchy|crisp|on|in|over|through|across)[\s-]+)+leaves\b", "leaflitter", low)  # "he leaves" is no surface
     toks = re.findall(r"[a-z0-9]+", low)
     toks = [t[:-1] if t.endswith("s") and t[:-1] in MATERIALS else t for t in toks]
     tset = set(toks)

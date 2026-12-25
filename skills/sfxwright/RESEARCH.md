@@ -132,3 +132,15 @@ Breaking, swinging and thunder, read 2026-12-11 for 0.7.0. Breaking: Warren and 
 - Sources: https://artintech.substack.com/p/14-unconventional-uses-of-stable (Jordi Pons, 2026-05-27), https://x.com/teropa/status/2058195868541427717 and https://x.com/teropa/status/2058884441905201358 (Tero Parviainen, as quoted there), https://github.com/Stability-AI/stable-audio-tools at 3241adb (sampling.py: `init_noise_level`), https://github.com/comfyanonymous/ComfyUI (samplers.py, model_base.py, nodes_audio.py)
 - Magnitude: 0.5
 - Applied: `gen --from`, references/routes.md, references/edit.md
+
+### R-20261225-1 · 2026-12-25 · What steps in dry leaves measure like
+- Summary: 1,208 single steps cut from six field recordings of people in leaves. Median per recording: 7 to 12 short cracks a second (9 dB over the 21 ms around them), peak to RMS 10 to 11.4 dB in 10 ms, 0.29 to 0.42 s within 15 dB of the loudest 20 ms. The centroid runs from 2.1 to 6.5 kHz between recordings, so it shows the microphone more than the ground. Steps from `footstep`, laid over the same noise bed and cut the same way, had no cracks on any of the six older surfaces.
+- Result: `surface=leaves` was set on two recordings (58485, 16907). Three others (63152, 29321, 15215) set nothing, but the summary figures of the first two had been seen before the last tuning round, so only 15215 is wholly unseen. On these three the distance over crack rate, crest, length and flutter, in units of each recording's own spread, is 0.76 to 0.86 for leaves and 1.24 to 1.29 for grass, the nearest older surface (three seeds). A retuned table entry of the older recipe reaches 0.85 to 0.90. On the band-shape print of `find` leaves is worse than grass on two of the three (8.1 to 8.3 against 7.4 to 7.5, 9.3 to 9.6 against 9.1 to 9.2) and no better on the third (6.6 to 6.9 against 6.5 to 6.7).
+- Limit: the measure shows crackle, not leaves as such. In a second measure of texture, written apart from the first, leaves also came nearer to two recordings of real gravel (0.64 and 1.17) than `surface=gravel` does (0.95 and 1.81).
+- Level: the loudest crack set the peak of a take, so sets of six lay 3.5 dB apart in RMS (median, up to 7). With peaks held to 18 dB over the RMS, 478 of 480 sets of six (walk, run, sneak, paw, weight 0 and 2) pass `set`; the other two are at weight 0. Before that the distance above was 0.70 to 0.82, and the print 7.9, 9.2 and 6.5.
+- Also: two gravel recordings have 11 and 29 cracks a second, `surface=gravel` has none.
+- Not found: a free recording of a clawed foot or of steps on moss.
+- Track: practice, testing
+- Sources, all from radio aporee on archive.org, marked public domain there: https://archive.org/details/aporee_58485_67109, https://archive.org/details/aporee_16907_19692, https://archive.org/details/aporee_63152_72660, https://archive.org/details/aporee_29321_33742, https://archive.org/details/aporee_15215_17748, https://archive.org/details/aporee_14926_17397; gravel: https://archive.org/details/aporee_26730_30835, https://archive.org/details/aporee_59302_68062
+- Magnitude: 0.3
+- Applied: `synth footstep`, references/routes.md

@@ -3,7 +3,7 @@ name: sfxwright
 description: "Plan, make, edit, check and document sound effects for games, film, video and apps, keeping each file's source and licence on disk. A brief, shot list or game event list becomes a sound list; sounds come from procedural recipes with no model, any reachable ComfyUI, hosted APIs or CC0 libraries; variation sets, ambience loops, layers, footstep sequences, seeded 8-bit sounds and waveform videos with a moving playhead are built by script; measured checks catch clipping, clicks, DC, cut ends, padding and bad seams; `ship` answers 'can we ship this?'. Use whenever a project needs a sound effect or foley: 'I need a door creak', 'sound list for my game', 'footsteps on gravel', 'add sound to this cut', 'six variations of this hit', 'why does this loop click', 'can I use this Freesound file commercially', 'which AI model for SFX'. Also first for any request to recreate a sound from a named film or a famous trademarked sound. Whole music cues and songs are musicwright; voices are voicewright. Also 'refresh sfxwright'."
 license: MIT
 metadata:
-  version: 0.34.0
+  version: 0.35.0
 ---
 
 # sfxwright
@@ -36,7 +36,7 @@ By job, licence and hardware: [references/routes.md](references/routes.md). Run 
 ```
 SFX synth list                          # every recipe, its parameters and materials
 SFX synth --ask "rain on a tin roof"   # plain words to recipe and params; exit 2 means none fits, use gen
-SFX synth footstep --param surface=gravel --takes 6 --out takes/ --name step
+SFX synth footstep --param surface=gravel --takes 6 --out takes/ --name step   # also leaves; --param foot=paw for an animal
 SFX synth retro --seed 7 --out a.wav --mp4 a.mp4   # MP4 preview: waveform + synced playhead
 SFX synth retro --twice; SFX synth retro --range 12   # determinism; spread over seeds, samey flag
 SFX synth riser --param seconds=2 --param curve=3   # also downlifter, subdrop; --param shepard=1 for an endless rise
@@ -59,7 +59,7 @@ Prompts name source, material, space and time, not a story. A requested length i
 
 ## Step 5: edit
 
-`SFX edit` (tidy, trim, fade, gain, peak, pitch, stretch, reverse, convolve, dc, compress, softclip, highpass, lowpass, bell), `layer`, `vary`, `sequence`, `loop`, `place`, `record-sheet` (plan for sounds with a record route), `tone` (steady quiet stretch, optional fill; compare with `check --tone-match`), `pop` (add or `--verify` head and tail 2 pops on a stem), `scene` (move mono sources through a room by a JSON plan: pan, distance, reverb send, `events` scattered at a rate per category; [references/plan.md](references/plan.md#scene-plans)). Recipes and what each edit costs: [references/edit.md](references/edit.md). Pitch is varispeed by default; a stretch smears an impact. Edits carry provenance forward, and a no-derivatives source refuses them. Never copy or rename a sound by hand: the sidecar stays behind. Write to the final name with `edit`, `finish` or `synth --out`.
+`SFX edit` (tidy, trim, fade, gain, peak, pitch, stretch, reverse, convolve, dc, compress, softclip, highpass, lowpass, bell), `layer`, `vary`, `sequence`, `loop`, `place`, `record-sheet` (plan for sounds with a record route), `tone` (steady quiet stretch, optional fill; compare with `check --tone-match`), `pop` (add or `--verify` head and tail 2 pops on a stem), `scene` (move mono sources through a room by a JSON plan: pan, distance, reverb send, `events` scattered at a rate per category, or world places heard from a moving camera track; [references/plan.md](references/plan.md#scene-plans)). Recipes and what each edit costs: [references/edit.md](references/edit.md). Pitch is varispeed by default; a stretch smears an impact. Edits carry provenance forward, and a no-derivatives source refuses them. Never copy or rename a sound by hand: the sidecar stays behind. Write to the final name with `edit`, `finish` or `synth --out`.
 
 ## Step 6: check every batch
 

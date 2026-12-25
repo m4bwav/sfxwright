@@ -33,7 +33,7 @@ needed only for `gen`; without it, `gen --workflow-out` writes the workflow to h
   sequence      place single hits into a walk or run with uneven timing
   loop          make a seamless loop and score the seam
   place         lay sounds on a timeline by their sync points and report frame errors
-  scene         move sources through a room by a plan: pan, distance, reverb send (stereo)
+  scene         move sources through a room by a plan, or hear them from a camera track: pan, distance, reverb send (stereo)
   avsync        sound against picture: audio onsets vs video motion, lag and match rate (needs ffmpeg)
   record-sheet  a recording plan for the sounds someone will record
   finish        level and format per destination
@@ -73,8 +73,9 @@ import sfx_patch as PT  # noqa: E402
 import sfx_daw as DAW  # noqa: E402
 import sfx_fit as FIT  # noqa: E402
 import sfx_voices as VO  # noqa: E402
+import sfx_listener as LI  # noqa: E402
 
-VERSION = "0.34.0"
+VERSION = "0.35.0"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")
@@ -2021,12 +2022,17 @@ def _keys_at(keys, t):
 def scene_params(az, el, dist, sr):
     """Equal-power stereo gains from azimuth and elevation (positive azimuth is left), 1/d past 1 m, and a one-pole
     air low-pass whose cutoff falls from 20 kHz at 1 m to 6 kHz at 50 m."""
-    p = max(-1.0, min(1.0, -math.sin(math.radians(az)) * math.cos(math.radians(el))))
+    return side_params(-math.sin(math.radians(az)) * math.cos(math.radians(el)), dist, sr)
+
+
+def side_params(side, dist, sr, gain=1.0):
+    """scene_params from the side itself, -1 hard left to 1 hard right, and one more gain."""
+    p = max(-1.0, min(1.0, side))
     th = (p + 1) * math.pi / 4
     d = max(1.0, dist)
     hz = 20000.0 * (6000.0 / 20000.0) ** min(1.0, math.log(d) / math.log(50.0))
     a = 1 - math.exp(-2 * math.pi * min(hz, sr * 0.45) / sr)
-    return math.cos(th), math.sin(th), 1.0 / d, a
+    return math.cos(th), math.sin(th), gain / d, a
 
 
 def _lr(el, er):
@@ -2043,7 +2049,7 @@ def _finite(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 1e12  # NaN and infinity fail too
 
 
-EVENT_KEYS = {"name", "files", "rate_per_min", "min_gap_s", "active", "az", "el", "dist", "gain_db", "send_db"}
+EVENT_KEYS = {"name", "files", "rate_per_min", "min_gap_s", "active", "az", "el", "dist", "pos", "gain_db", "send_db"}
 
 
 def _event_range(e, key, default):
@@ -2088,6 +2094,10 @@ def scene_events(plan):
         az, el, dist, gain = _event_range(e, "az", [-60, 60]), _event_range(e, "el", 0), _event_range(e, "dist", [4, 20]), _event_range(e, "gain_db", [-4, 0])
         if dist[0] <= 0:
             raise Fail("event '%s': dist must be above 0" % e["name"])
+        if e.get("pos") is not None:
+            if any(e.get(k) is not None for k in ("az", "el", "dist")):
+                raise Fail("event '%s': give pos (a place in the world) or az, el and dist, not both" % e["name"])
+            LI.Path3("event '%s'" % e["name"], pos=e["pos"])
         if max(map(abs, gain)) > 120 or (e.get("send_db") is not None and not (_finite(e["send_db"]) and abs(e["send_db"]) <= 120)):
             raise Fail("event '%s': gain_db and send_db are decibels, -120 to 120" % e["name"])
         rng = S.SplitMix(plan.get("seed", 0), "scene", e["name"])
@@ -2101,8 +2111,9 @@ def scene_events(plan):
                 raise Fail("over %d events; lower rate_per_min or the duration" % EVENTS_MAX)
             pool = [f for f in files if f != last] or files
             last = pool[rng.below(len(pool))]
-            src = {"file": last, "event": e["name"], "active": [t, dur], "keys": [[0, rng.uniform(*az), rng.uniform(*el), rng.uniform(*dist)]],
-                   "gain_db": rng.uniform(*gain)}
+            keys = [[0, rng.uniform(*az), rng.uniform(*el), rng.uniform(*dist)]]
+            src = {"file": last, "event": e["name"], "active": [t, dur], "gain_db": rng.uniform(*gain)}
+            src.update({"keys": keys} if e.get("pos") is None else {"pos": e["pos"]})
             if e.get("send_db") is not None:
                 src["send_db"] = e["send_db"]
             out.append(src)
@@ -2113,20 +2124,88 @@ def scene_events(plan):
     return out, summary
 
 
-def load_scene(path):
+SOURCE_KEYS = {"file", "keys", "pos", "path", "gain_db", "send_db", "active", "loop", "doppler", "name", "note"}
+
+
+def scene_source(i, s, listener):
+    """Check one source of a plan and turn its place into keys (relative to a listener who stands still) or a world path."""
+    if not isinstance(s, dict) or not (isinstance(s.get("file"), str) and s["file"]):
+        raise Fail("source %d has no file" % i)
+    s.pop("_world", None)
+    if s.get("send_db", 0) is None:  # left out, as in events
+        del s["send_db"]
+    for k in ("gain_db", "send_db"):
+        if k in s and not (_finite(s[k]) and s[k] <= 240):
+            raise Fail("source %d: %s must be a number of decibels, 240 at most" % (i, k))
+    act = s.get("active") or [0, 0]  # 0, null and [] are the whole scene
+    if not (isinstance(act, list) and len(act) >= 2 and all(_finite(v) for v in act[:2]) and act[0] <= act[1]):
+        raise Fail("source %d: active is [from, to] in seconds" % i)
+    for k in ("doppler", "loop"):
+        scene_switch("source %d: " % i, s, k)
+    world = [k for k in ("pos", "path") if s.get(k) is not None]
+    if world and not listener:
+        raise Fail("source %d: %s is a place in the world, so the plan needs a listener" % (i, world[0]))
+    if listener:
+        if len(world) + bool(s.get("keys")) != 1:
+            raise Fail("source %d: with a listener give one of pos, path (places in the world) or keys (moves along with the head)" % i)
+        if not s.get("event") and set(s) - SOURCE_KEYS:
+            raise Fail("source %d: unknown %s; have %s" % (i, ", ".join(sorted(set(s) - SOURCE_KEYS)), ", ".join(sorted(SOURCE_KEYS))))
+    if world:
+        s["_world"] = LI.Path3("source %d" % i, s.get("pos"), s.get("path"))
+        return
     try:
-        plan = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
-        raise Fail("cannot read plan %s: %s" % (path, e))
-    if not isinstance(plan, dict) or not isinstance(plan.get("sources") or [], list):
+        keys = [[float(v) for v in k] for k in s.get("keys") or [[0, 0, 0, 1]]]  # "30" counts as 30
+    except (TypeError, ValueError, OverflowError):
+        keys = [[]]
+    if not all(len(k) == 4 and all(map(_finite, k)) for k in keys):
+        raise Fail("source %d: each key is [t, az_deg, el_deg, dist_m], all numbers" % i)
+    s["keys"] = sorted(keys)
+
+
+def scene_switch(who, d, key):
+    """true or false; 1, 0 and null still mean yes, no and no. A word such as "no" once counted as yes."""
+    if not any(d.get(key) == v for v in (None, True, False)):
+        raise Fail("%s%s must be true or false, got %s" % (who, key, json.dumps(d[key])))
+
+
+def scene_target(path, taken, report=False):
+    """Refuse to write over anything `scene` did not write itself: what the plan names, a sidecar, or a file from elsewhere."""
+    p = Path(path)
+    if any(p.resolve() == Path(f).resolve() or (p.exists() and Path(f).exists() and p.samefile(f)) for f in taken):
+        raise Fail("%s belongs to an input or output of this scene; choose another name" % path)
+    if not p.exists():
+        if not report and side_path(p).exists():
+            raise Fail("%s is there without its sound file; move it or choose another name" % side_path(path))
+        return
+    made = False
+    try:
+        if report:
+            d = json.loads(p.read_text(encoding="utf-8"))
+            made = isinstance(d, dict) and {"out", "mix", "trim_db", "sources"} <= set(d)
+        else:
+            side = read_side(p) or {}
+            made = (side.get("processing") or [{}])[-1].get("op") == "scene" and side.get("sha256") == sha(p)
+    except (OSError, ValueError, AttributeError):
+        pass
+    if not made:
+        raise Fail("%s exists and is not an unchanged output of scene; choose another name" % path)
+
+
+def load_scene(path):
+    plan = LI.read_json(path, "plan")
+    if not isinstance(plan.get("sources") or [], list):
         raise Fail("the plan must be an object, and its sources a list")
     room = plan.setdefault("room", "outdoor")
-    if room not in ROOMS:
+    if not isinstance(room, str) or room not in ROOMS:
         raise Fail("room must be one of %s" % ", ".join(ROOMS))
     if not plan.get("sources") and not plan.get("events"):
         raise Fail("the plan has no sources and no events")
-    if not _finite(plan.get("duration")) or plan["duration"] <= 0:
-        raise Fail("duration (seconds) must be positive")
+    if not _finite(plan.get("duration")) or not 0 < plan["duration"] <= 10800:
+        raise Fail("duration (seconds) must be positive, up to 3 hours")
+    if plan.get("rt60") and not (_finite(plan["rt60"]) and plan["rt60"] > 0):
+        raise Fail("rt60 must be a number of seconds, 0 or more; 0 and null are dry in every room")
+    scene_switch("", plan, "doppler")
+    plan["track"] = LI.load(plan["listener"], Path(path).resolve().parent) if plan.get("listener") is not None else None
     scattered, plan["event_summary"] = scene_events(plan)
     for e in plan.get("events") or []:  # every file, not only the drawn ones: a rare category must not fail on another seed
         for f in e["files"]:
@@ -2134,30 +2213,60 @@ def load_scene(path):
                 raise Fail("event file not found: %s" % f)
     plan["sources"] = (plan.get("sources") or []) + scattered
     for i, s in enumerate(plan["sources"]):
-        if not s.get("file"):
-            raise Fail("source %d has no file" % i)
-        keys = s.get("keys") or [[0, 0, 0, 1]]
-        if any(len(k) != 4 for k in keys):
-            raise Fail("source %d: each key is [t, az_deg, el_deg, dist_m]" % i)
-        s["keys"] = sorted([float(v) for v in k] for k in keys)
+        scene_source(i, s, plan["track"])
     return plan
+
+
+# harvestwright: sqv-listener-track https://github.com/Zambrini/squirrel-view-opus-5-6 tier A 2026-12-25
+def world_steps(track, src, i0, i1, clip, B, sr, dop):
+    """(gains per 10 ms step, distances, steps with a camera cut inside, last sample) of a source with a place in the world.
+    With doppler the clip arrives late, so it ends when its last sample has been heard, or at i1."""
+    steps, dists, cut = [], [], []
+    j = 0
+    while True:
+        t = (i0 + j * B) / sr
+        place = src["_world"].at(t)
+        side, d, g = track.hear(place, t)
+        steps.append(side_params(side, d, sr, g))
+        dists.append(d)
+        cut.append(track.shot(t))
+        if j and (i0 + (j - 1) * B >= i1 or (dop and all((j - 1 + k) * B - dists[j - 1 + k] * sr / SOUND_MPS >= clip for k in (0, 1)))):
+            break
+        j += 1
+    return steps, dists, [u != w for u, w in zip(cut, cut[1:])], min(i1, i0 + j * B)
 
 
 def cmd_scene(a):
     """Render a scene plan to stereo: per source keyframe interpolation (10 ms steps, ramped per sample), equal-power pan,
     1/d gain, a distance low-pass and a reverb send that does not fall with distance, so far sources read as far.
     "events" scatters categories of one-shots at their own rates (scene_events).
+    "listener" is a camera or head track (sfx_listener); sources with pos or path then stay in the world and are heard from it.
     "doppler": true (per source or for the plan) adds propagation delay, dist / 343 m/s, read with cubic
     interpolation, so a moving source changes pitch by c/(c-v) coming and c/(c+v) going (Reiss and McPherson ch. 10).
     Idea after AMBIT (arXiv:2610.34415): a structured plan rendered by code; the model itself is not used. Written fresh."""
+    if not 1000 <= a.sr <= 384000 or not 0 <= a.width <= 4:
+        raise Fail("--sr goes from 1000 to 384000 and --width from 0 to 4")
     plan = load_scene(a.plan)
+    track = plan["track"]
     root = Path(a.plan).resolve().parent
     files = [str(root / s["file"]) if not Path(s["file"]).is_absolute() else s["file"] for s in plan["sources"]]
+    named = plan.get("listener")
+    named = named.get("file") if isinstance(named, dict) else named
+    named = [s["file"] for s in plan["sources"]] + [f for e in plan.get("events") or [] for f in e["files"]] + ([named] if named else [])
+    inputs = [a.plan] + sorted({str(root / f) for f in named})  # drawn by this seed or not
+    inputs += [side_path(f) for f in inputs]
+    scene_target(a.out, inputs)
+    if any(side_path(a.out).resolve() == Path(f).resolve() for f in inputs):
+        raise Fail("the sidecar %s would replace an input of this scene; choose another name" % side_path(a.out))
+    if a.report:
+        scene_target(a.report, inputs + [a.out, side_path(a.out)], report=True)
     guard_edit(files, a.override_licence)
     sr = a.sr
-    rt60 = plan.get("rt60", ROOMS[plan["room"]])
+    rt60 = plan.get("rt60", ROOMS[plan["room"]])  # an rt60 of null is dry, not the room's
     dur = float(plan["duration"])
     nd = int(dur * sr)
+    if not nd:
+        raise Fail("duration %g s is shorter than one sample" % dur)
     n = nd + (int(rt60 * sr) if rt60 else 0)
     B = max(1, sr // 100)
     L, R, send = [0.0] * n, [0.0] * n, [0.0] * n
@@ -2174,15 +2283,21 @@ def cmd_scene(a):
         if s.get("loop") and x:
             x = (x * (1 + (i1 - i0) // len(x)))[:max(0, i1 - i0)]
         dop = s.get("doppler", plan.get("doppler", False))
-        late = int(max(k[3] for k in s["keys"]) * sr / SOUND_MPS) + 1 if dop else 0  # the clip arrives late, so it ends late
-        i1 = min(i1, i0 + len(x) + late)
         eL, eR = [0.0] * nb, [0.0] * nb
+        jump = ()
+        if track and s.get("_world"):
+            i1 = i1 if dop else min(i1, i0 + len(x))
+            steps, dists, jump, i1 = world_steps(track, s, i0, i1, len(x), B, sr, dop) if i1 > i0 and x else ((), (), (), i0)
+        else:
+            late = int(max(k[3] for k in s["keys"]) * sr / SOUND_MPS) + 1 if dop else 0  # the clip arrives late, so it ends late
+            i1 = min(i1, i0 + len(x) + late)
         if i1 > i0:
             g0 = A.undb(s.get("gain_db", 0.0))
             gs = A.undb(s.get("send_db", -12.0)) if rt60 else 0.0
-            keyed = [_keys_at(s["keys"], (i0 + j * B) / sr) for j in range((i1 - i0) // B + 2)]
-            steps = [scene_params(*k, sr) for k in keyed]
-            dists = [k[2] for k in keyed]
+            if not s.get("_world"):
+                keyed = [_keys_at(s["keys"], (i0 + j * B) / sr) for j in range((i1 - i0) // B + 2)]
+                steps = [scene_params(*k, sr) for k in keyed]
+                dists = [k[2] for k in keyed]
             fl = max(1, int(0.01 * sr))
             lp = 0.0
             for i in range(i0, i1):
@@ -2191,8 +2306,11 @@ def cmd_scene(a):
                 fr /= B
                 gl, gr, gd, ca = (p + (q - p) * fr for p, q in zip(u, w))
                 if dop:  # read what left the source dist/c seconds ago: moving sources shift pitch and arrive late
-                    dd = dists[j] + (dists[j + 1] - dists[j]) * fr
-                    xv = _hermite(x, i - i0 - dd * sr / SOUND_MPS)
+                    if jump and jump[j]:  # a cut: fade from the old distance to the new one, a glide between them would chirp
+                        xv = (1 - fr) * _hermite(x, i - i0 - dists[j] * sr / SOUND_MPS) + fr * _hermite(x, i - i0 - dists[j + 1] * sr / SOUND_MPS)
+                    else:
+                        dd = dists[j] + (dists[j + 1] - dists[j]) * fr
+                        xv = _hermite(x, i - i0 - dd * sr / SOUND_MPS)
                 else:
                     xv = x[i - i0]
                 lp += ca * (xv - lp)
@@ -2209,6 +2327,9 @@ def cmd_scene(a):
             continue
         per.append({"file": s["file"], "blocks": [{"t": round(b * blk / sr, 2), "lr_db": _lr(eL[b], eR[b]),
                                                    "level_db": round(A.db(math.sqrt((eL[b] + eR[b]) / 2 / blk)), 2)} for b in range(nb)]})
+        if s.get("_world"):
+            for b in per[-1]["blocks"]:
+                b["az"], b["dist_m"] = track.bearing(s["_world"].at(b["t"]), b["t"])
     if rt60:
         rl, rr = room_tail(send, sr, rt60, n, a.width)
         L = [p + q for p, q in zip(L, rl)]
@@ -2227,7 +2348,13 @@ def cmd_scene(a):
     rep = {"ok": True, "out": a.out, "sr": sr, "seconds": round(n / sr, 3), "room": plan["room"], "rt60_s": rt60,
            "trim_db": round(A.db(trim), 2), "mix": mix, "sources": per, "events": plan["event_summary"],
            "note": "lr_db above 0 is left; stereo cannot place front against back (az 0 and 180 both read centre). RT60 bands from arXiv:2610.34415"}
+    if track:
+        rep["listener"], rep["warnings"] = track.report(dur)
+        dist = [b["dist_m"] for p in per for b in p.get("blocks", ()) if "dist_m" in b]
+        if dist and min(dist) > 200:
+            rep["warnings"].append("no source ever comes nearer than %.0f m; check metres_per_unit (centimetres are 0.01)" % min(dist))
     if a.report:
+        Path(a.report).parent.mkdir(parents=True, exist_ok=True)
         Path(a.report).write_text(json.dumps(rep, indent=1), encoding="utf-8")
     return rep
 
@@ -2971,7 +3098,7 @@ def build_parser():
     c.add_argument("--max-lag", type=float, default=0.5, dest="max_lag", help="largest offset in seconds counted toward the lag")
     c.add_argument("--json", action="store_true", help="accepted for symmetry; output is always JSON")
     c = add("scene", cmd_scene)
-    c.add_argument("--plan", required=True, help="scene.json: duration, room, sources with file, keys [t, az, el, dist], gain_db; events with name, files, rate_per_min")
+    c.add_argument("--plan", required=True, help="scene.json: duration, room, sources with file, keys [t, az, el, dist], gain_db; events with name, files, rate_per_min; listener (a camera track) with sources at pos [x, y, z]")
     c.add_argument("--out", required=True)
     c.add_argument("--report", help="also write the report JSON here")
     c.add_argument("--sr", type=int, default=48000)
