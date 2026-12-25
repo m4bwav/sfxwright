@@ -2,6 +2,16 @@
 
 What was learned on the way: [LEARNINGS.md](LEARNINGS.md); test runs: [TESTS.md](TESTS.md); the rules themselves: [SKILL.md](SKILL.md); sources: [RESEARCH.md](RESEARCH.md).
 
+## 0.35.0, 2026-12-25
+
+- `scene`: a `listener`, the track of a moving and turning camera or head, one row per film frame as CSV or JSON. Sources with `pos` or `path`, and `events` with `pos`, stay in the world and are heard from it. The track holds a place, a right axis and a forward axis, so no axis convention can mirror the sound. Because: keys had to be worked out by hand for each source, and eight of them still missed the bearing by 2 to 19 degrees RMS on three paths. A script that writes a key per frame gets the same angles, but not the cut (after audio.py of squirrel-view by Zambrini, MIT, https://github.com/Zambrini/squirrel-view-opus-5-6; written fresh).
+- `scene`: camera cuts are found in the track, or given as `cuts`. The sound changes sides within 10 ms, and with `doppler` two readings cross over. Because: a jump of 12 m drawn as motion swept the sound across for 30 ms and bent a 500 Hz tone by 263 Hz; now 7 ms and 24 Hz.
+- `scene` refuses to write over a file it did not make, an input, or its own output that was changed since. A plan with a key given twice, NaN, null or a word where a number belongs gets one line that says so. Because: `--out` with the name of a source destroyed it, and null ended in a traceback.
+- `synth footstep`: `surface=leaves`, many cracks of a millisecond over a rustle (same source, for the cracks; count, length and band were set on public-domain field recordings, R-20261225-1). The fast flutter of the source's rustle was left out: the recordings fitted better without it. Nobody has listened to it yet.
+- `synth footstep`: `foot=paw`, one light contact with nail ticks, `claws` 0 to 1. No recording was found to check it against. No moss surface: a paw on snow through a low-pass comes close to it.
+- `synth footstep` refuses an unknown `state` and a `weight` outside 0 to 2. Because: `state=hop` gave a walk without a word. The six older surfaces sound the same as before, sample for sample.
+- `synth --ask` knows leaves, leaf litter, paws, dogs and cats as walkers. Because: "footsteps in dry leaves" gave gravel.
+
 ## 0.34.0, 2026-12-24
 
 - `gen --from FILE`: Stable Audio 3 starts from a sound instead of from noise. A sketch (noise strokes drawn as a patch, a recipe, a mouth sound) gives the timing and pitch curve while the words give the sound, and a picked take becomes a set of variations that each have their own attack. `--change` 0 to 1 sets how far from the source. Because: prompts cannot order timing, the order of two sounds or a swell, and `vary` keeps one attack. ComfyUI's `denoise` was no way to do it: with 8 steps it ignores the source from 0.89 up without a warning (after Jordi Pons, https://artintech.substack.com/p/14-unconventional-uses-of-stable; R-20261223-1). Nobody has listened to it yet.
