@@ -14,7 +14,7 @@ What changed and why: [CHANGELOG.md](../skills/sfxwright/CHANGELOG.md). History:
 ## Owed, in order
 
 1. Rework `synth squeal` for hinge, brake and glass. Only chalk passed on 2026-12-11, and brake also flags CLICK. Then a listening page. They have no players in the README or the wiki; keep it so until they pass.
-2. Listening pages for what has only been measured: riser, downlifter and subdrop (0.13.0), fitted patches (0.12.0), patch starters (0.11.0), retro select, hurt and teleport (0.19.0), `scene` with a fly-by, an approach, `events` and `doppler` (0.2.2, 0.30.0, 0.31.0), `scene` from a camera track, `footstep` on leaves and with `foot=paw` (0.35.0), gunshot. Several of them have players that were chosen on check numbers.
+2. Listening pages for what has only been measured: riser, downlifter and subdrop (0.13.0), fitted patches (0.12.0), patch starters (0.11.0), retro select, hurt and teleport (0.19.0), `scene` with a fly-by, an approach, `events` and `doppler` (0.2.2, 0.30.0, 0.31.0), `scene` from a camera track, `footstep` on leaves and with `foot=paw` (0.35.0; for the paws no recording to compare with either, and takes of paws on wood or stone lie up to 7 dB apart), gunshot. Several of them have players that were chosen on check numbers.
 3. A blind listen of `shatter` and `swing`, seed 7 of each beside a model take. Both passed a first listen.
 4. Calibrate on real material and write the readings into [thresholds.md](../skills/sfxwright/references/thresholds.md): `compare` with a pair near 4 dB (until then FAR is a hint), `avsync` on video-to-audio takes, the 12 dB onset rise in `avsync`, `timing` and `layer`.
 5. `fit` knows no filter sweeps, LFOs or FM. The Audacity 4 `.lof` import is unconfirmed.

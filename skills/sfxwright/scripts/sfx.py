@@ -2132,12 +2132,16 @@ def scene_source(i, s, listener):
     if not isinstance(s, dict) or not (isinstance(s.get("file"), str) and s["file"]):
         raise Fail("source %d has no file" % i)
     s.pop("_world", None)
+    if s.get("send_db", 0) is None:  # left out, as in events
+        del s["send_db"]
     for k in ("gain_db", "send_db"):
-        if k in s and not (_finite(s[k]) and abs(s[k]) <= 240):
-            raise Fail("source %d: %s must be a number of decibels" % (i, k))
-    act = s.get("active")
-    if act is not None and not (isinstance(act, list) and len(act) == 2 and all(_finite(v) for v in act) and act[0] <= act[1]):
+        if k in s and not (_finite(s[k]) and s[k] <= 240):
+            raise Fail("source %d: %s must be a number of decibels, 240 at most" % (i, k))
+    act = s.get("active") or [0, 0]  # 0, null and [] are the whole scene
+    if not (isinstance(act, list) and len(act) >= 2 and all(_finite(v) for v in act[:2]) and act[0] <= act[1]):
         raise Fail("source %d: active is [from, to] in seconds" % i)
+    for k in ("doppler", "loop"):
+        scene_switch("source %d: " % i, s, k)
     world = [k for k in ("pos", "path") if s.get(k) is not None]
     if world and not listener:
         raise Fail("source %d: %s is a place in the world, so the plan needs a listener" % (i, world[0]))
@@ -2149,17 +2153,26 @@ def scene_source(i, s, listener):
     if world:
         s["_world"] = LI.Path3("source %d" % i, s.get("pos"), s.get("path"))
         return
-    keys = s.get("keys") or [[0, 0, 0, 1]]
-    if not isinstance(keys, list) or not all(isinstance(k, list) and len(k) == 4 and all(_finite(v) for v in k) for k in keys):
+    try:
+        keys = [[float(v) for v in k] for k in s.get("keys") or [[0, 0, 0, 1]]]  # "30" counts as 30
+    except (TypeError, ValueError, OverflowError):
+        keys = [[]]
+    if not all(len(k) == 4 and all(map(_finite, k)) for k in keys):
         raise Fail("source %d: each key is [t, az_deg, el_deg, dist_m], all numbers" % i)
-    s["keys"] = sorted([float(v) for v in k] for k in keys)
+    s["keys"] = sorted(keys)
 
 
-def scene_target(path, inputs, report=False):
-    """Refuse to write over anything `scene` did not write itself: the plan, a source, a track, or a file from elsewhere."""
+def scene_switch(who, d, key):
+    """true or false; 1, 0 and null still mean yes, no and no. A word such as "no" once counted as yes."""
+    if not any(d.get(key) == v for v in (None, True, False)):
+        raise Fail("%s%s must be true or false, got %s" % (who, key, json.dumps(d[key])))
+
+
+def scene_target(path, taken, report=False):
+    """Refuse to write over anything `scene` did not write itself: what the plan names, a sidecar, or a file from elsewhere."""
     p = Path(path)
-    if any(p.resolve() == Path(f).resolve() for f in inputs):
-        raise Fail("%s is an input of this scene; choose another name" % path)
+    if any(p.resolve() == Path(f).resolve() or (p.exists() and Path(f).exists() and p.samefile(f)) for f in taken):
+        raise Fail("%s belongs to an input or output of this scene; choose another name" % path)
     if not p.exists():
         if not report and side_path(p).exists():
             raise Fail("%s is there without its sound file; move it or choose another name" % side_path(path))
@@ -2183,14 +2196,15 @@ def load_scene(path):
     if not isinstance(plan.get("sources") or [], list):
         raise Fail("the plan must be an object, and its sources a list")
     room = plan.setdefault("room", "outdoor")
-    if room not in ROOMS:
+    if not isinstance(room, str) or room not in ROOMS:
         raise Fail("room must be one of %s" % ", ".join(ROOMS))
     if not plan.get("sources") and not plan.get("events"):
         raise Fail("the plan has no sources and no events")
     if not _finite(plan.get("duration")) or not 0 < plan["duration"] <= 10800:
         raise Fail("duration (seconds) must be positive, up to 3 hours")
-    if plan.get("rt60") is not None and not (_finite(plan["rt60"]) and 0 < plan["rt60"] <= 30):
-        raise Fail("rt60 must be a number of seconds, above 0 up to 30")
+    if plan.get("rt60") and not (_finite(plan["rt60"]) and plan["rt60"] > 0):
+        raise Fail("rt60 must be a number of seconds, 0 or more; 0 and null are dry in every room")
+    scene_switch("", plan, "doppler")
     plan["track"] = LI.load(plan["listener"], Path(path).resolve().parent) if plan.get("listener") is not None else None
     scattered, plan["event_summary"] = scene_events(plan)
     for e in plan.get("events") or []:  # every file, not only the drawn ones: a rare category must not fail on another seed
@@ -2238,15 +2252,21 @@ def cmd_scene(a):
     files = [str(root / s["file"]) if not Path(s["file"]).is_absolute() else s["file"] for s in plan["sources"]]
     named = plan.get("listener")
     named = named.get("file") if isinstance(named, dict) else named
-    inputs = files + [a.plan] + ([str(root / named)] if named else [])
+    named = [s["file"] for s in plan["sources"]] + [f for e in plan.get("events") or [] for f in e["files"]] + ([named] if named else [])
+    inputs = [a.plan] + sorted({str(root / f) for f in named})  # drawn by this seed or not
+    inputs += [side_path(f) for f in inputs]
     scene_target(a.out, inputs)
+    if any(side_path(a.out).resolve() == Path(f).resolve() for f in inputs):
+        raise Fail("the sidecar %s would replace an input of this scene; choose another name" % side_path(a.out))
     if a.report:
         scene_target(a.report, inputs + [a.out, side_path(a.out)], report=True)
     guard_edit(files, a.override_licence)
     sr = a.sr
-    rt60 = ROOMS[plan["room"]] if plan.get("rt60") is None else plan["rt60"]
+    rt60 = plan.get("rt60", ROOMS[plan["room"]])  # an rt60 of null is dry, not the room's
     dur = float(plan["duration"])
     nd = int(dur * sr)
+    if not nd:
+        raise Fail("duration %g s is shorter than one sample" % dur)
     n = nd + (int(rt60 * sr) if rt60 else 0)
     B = max(1, sr // 100)
     L, R, send = [0.0] * n, [0.0] * n, [0.0] * n

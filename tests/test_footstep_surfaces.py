@@ -47,6 +47,16 @@ class Surfaces(Base):
         for sr in (8000, 96000):
             self.assertTrue(Y.render("footstep", sr, 1, surface="leaves", weight=0))
 
+    def test_a_set_of_leaf_takes_is_level(self):
+        # one loud crack used to set the peak of a take, and the rest of it came out 3 to 7 dB lower than its neighbours
+        for name, p in (("shoe", []), ("paw", ["foot=paw"]), ("run", ["state=run"])):
+            for seed in (1, 7, 13):
+                d = self.d / ("%s%d" % (name, seed))
+                args = [a for kv in ["surface=leaves"] + p for a in ("--param", kv)]
+                self.assertEqual(run("synth", "footstep", *args, "--takes", 6, "--seed", seed, "--sr", SR, "--out", d)[0], 0)
+                code, r = run("set", d)
+                self.assertEqual((code, r["flags"]), (0, []), (name, seed, r["rms_spread_db"]))
+
     def test_seeded_and_not_samey(self):
         self.assertEqual(step(5, surface="leaves"), step(5, surface="leaves"))
         code, r = run("synth", "footstep", "--param", "surface=leaves", "--range", 5, "--sr", SR)

@@ -243,5 +243,99 @@ class Listener(Base):
             self.assertEqual(run("scene", "--plan", plan, "--out", self.d / "n.wav", *args)[0], 1)
 
 
+class OldPlans(Base):
+    """Plans without a listener, as 0.34.0 took them: each odd value renders the same samples as the plain plan beside it."""
+
+    def setUp(self):
+        super().setUp()
+        A.write_wav(self.d / "tone.wav", A.Audio(SR, [[0.4 * math.sin(2 * math.pi * 500 * i / SR) for i in range(4 * SR)]]))
+
+    def sound(self, source=None, sr=SR, **plan):
+        plan = dict({"duration": 0.5, "sources": [dict({"file": "tone.wav", "keys": [[0, 40, 0, 2]]}, **(source or {}))]}, **plan)
+        (self.d / "p.json").write_text(json.dumps(plan), encoding="utf-8")
+        for f in self.d.glob("o.wav*"):
+            f.unlink()
+        code, r = run("scene", "--plan", self.d / "p.json", "--out", self.d / "o.wav", "--sr", sr)
+        self.assertEqual(code, 0, (plan, r))
+        return A.read_audio(self.d / "o.wav").channels
+
+    def refused(self, words, source=None, **plan):
+        plan = dict({"duration": 0.5, "sources": [dict({"file": "tone.wav"}, **(source or {}))]}, **plan)
+        (self.d / "p.json").write_text(json.dumps(plan), encoding="utf-8")
+        code, r = run("scene", "--plan", self.d / "p.json", "--out", self.d / "no.wav", "--sr", SR)
+        self.assertEqual(code, 1, plan)
+        self.assertIsInstance(r, dict, r)
+        self.assertIn(words, r["error"])
+        self.assertNotIn("\n", r["error"])
+        self.assertFalse((self.d / "no.wav").exists())
+
+    def test_rt60_zero_and_null_are_dry(self):
+        dry, wet = self.sound(), self.sound(room="reverberant")
+        self.assertGreater(len(wet[0]), len(dry[0]))
+        for room in ("outdoor", "reverberant"):
+            for rt60 in (0, 0.0, None, False):
+                self.assertEqual(self.sound(room=room, rt60=rt60), dry, (room, rt60))
+        self.assertEqual(self.sound(room="reverberant", rt60=1), wet)
+        self.assertEqual(len(self.sound(rt60=31, sr=1000)[0]), 31500)
+        self.refused("rt60", rt60=-1)
+        self.refused("rt60", rt60="1")
+
+    def test_optional_source_fields(self):
+        plain = self.sound()
+        for key, values in (("active", (0, None, [], [0, 0.5, 9])), ("send_db", (None, 0)), ("gain_db", (0,)), ("loop", (0, None, False)),
+                            ("doppler", (0, None, False)), ("keys", ([["0", "40", 0, "2"]],))):
+            for v in values:
+                self.assertEqual(self.sound({key: v}), plain, (key, v))
+        for v in (0, None, []):
+            self.assertEqual(self.sound({"keys": v}), self.sound({"keys": [[0, 0, 0, 1]]}), v)
+        self.assertEqual(max(map(abs, self.sound({"gain_db": -400})[0])), 0)  # a mute
+        self.assertEqual(self.sound({"send_db": None}, room="dry"), self.sound({"send_db": -12}, room="dry"))
+        self.refused("gain_db", {"gain_db": None})
+
+    def test_switches(self):
+        for key in ("doppler", "loop"):
+            self.assertEqual(self.sound({key: 1}), self.sound({key: True}))
+            for v in ("no", "false", "yes", "", 2, [], {}):
+                self.refused("source 0: %s must be true or false" % key, {key: v})
+        self.assertEqual(self.sound(doppler=1), self.sound({"doppler": True}))
+        self.assertEqual(self.sound({"doppler": None}, doppler=True), self.sound())  # null switches one source off
+        self.refused("doppler must be true or false", doppler="no")
+
+    def test_one_line_for_a_wrong_room_or_no_samples(self):
+        for room in ([1], {"dry": 1}, 0, None):
+            self.refused("room must be one of", room=room)
+        self.refused("shorter than one sample", duration=1e-6)
+        self.refused("shorter than one sample", duration=1e-6, room="dry")
+
+    def test_every_named_file_is_an_input(self):
+        """A file made by `scene` that the plan names is no output, drawn or not, and neither is a sidecar."""
+        self.sound()
+        for n in ("rare.wav", "rare.wav.sfx.json"):
+            (self.d / n).write_bytes((self.d / n.replace("rare", "o")).read_bytes())
+        A.write_wav(self.d / "bare.wav", A.Audio(SR, [[0.1] * 800]))
+        plan = {"duration": 1, "events": [{"name": "rare", "files": ["rare.wav", "bare.wav"], "rate_per_min": 0},
+                                          {"name": "e", "files": ["tone.wav"], "rate_per_min": 200}]}
+        p = self.d / "bare.json"
+        p.write_text(json.dumps(plan), encoding="utf-8")
+        side = self.d / "q.wav.sfx.json"  # a plan with the name of a sidecar
+        side.write_text(json.dumps(plan), encoding="utf-8")
+        ok = self.d / "new.wav"
+        for plan_file, args in ((p, ["--out", self.d / "rare.wav"]), (p, ["--out", self.d / "bare.wav"]), (p, ["--out", self.d / "bare.wav.sfx.json"]),
+                                (p, ["--out", ok, "--report", self.d / "rare.wav"]), (p, ["--out", ok, "--report", self.d / "rare.wav.sfx.json"]),
+                                (p, ["--out", ok, "--report", self.d / "bare.wav.sfx.json"]), (p, ["--out", ok, "--report", self.d / "tone.wav.sfx.json"]),
+                                (p, ["--out", ok, "--report", self.d / "new.wav.sfx.json"]), (side, ["--out", self.d / "q.wav"])):
+            before = {f: f.read_bytes() for f in self.d.iterdir()}
+            code, r = run("scene", "--plan", plan_file, "--sr", SR, *args)
+            self.assertEqual(code, 1, args)
+            self.assertIn("choose another name", r["error"])
+            self.assertEqual(before, {f: f.read_bytes() for f in self.d.iterdir()}, args)
+        try:
+            (self.d / "link.wav").hardlink_to(self.d / "rare.wav")
+        except (AttributeError, OSError):  # Python 3.9, or a disk without hard links
+            return
+        (self.d / "link.wav.sfx.json").write_bytes((self.d / "rare.wav.sfx.json").read_bytes())
+        self.assertEqual(run("scene", "--plan", p, "--sr", SR, "--out", self.d / "link.wav")[0], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

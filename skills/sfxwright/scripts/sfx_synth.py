@@ -322,7 +322,25 @@ def _litter(sr, rng, weight, contacts, rise, tau):
             _add_ring(out, sr, i0, hz * 1.63, t * 0.6, g * 0.5, rng.uniform(0, 6.283))
     thud = [0.0] * n
     _add_ring(thud, sr, 0, rng.uniform(110, 160), 0.02, 0.35 * weight, 0.0)
-    return _finish(_mix(n, (1.0, 0, out), (1.0, 0, thud)), sr)
+    return _finish(_hold_peaks(_mix(n, (1.0, 0, out), (1.0, 0, thud)), sr), sr)
+
+
+def _hold_peaks(x, sr, crest_db=18.0):
+    """Turn single peaks down, 1 ms to each side, until none stands more than crest_db over the RMS. The loudest crack of a step
+    sets the peak and with it the level of the take; without this the takes of one set lie 3 to 7 dB apart."""
+    w, n = max(1, sr // 1000), len(x)
+    for _ in range(3):  # turning peaks down lowers the RMS a little too
+        top = math.sqrt(sum(v * v for v in x) / n) * 10 ** (crest_db / 20)
+        gain = [1.0] * n
+        for i, v in enumerate(x):
+            if abs(v) > top:
+                for j in range(max(0, i - w), min(n, i + w + 1)):
+                    gain[j] = min(gain[j], top / abs(v))
+        total = [0.0]
+        for g in gain:
+            total.append(total[-1] + g)
+        x = [v * (total[min(n, i + w + 1)] - total[max(0, i - w)]) / (min(n, i + w + 1) - max(0, i - w)) for i, v in enumerate(x)]
+    return x
 
 
 def _nails(sr, rng, n):
