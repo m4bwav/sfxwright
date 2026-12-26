@@ -2,6 +2,10 @@
 
 What was learned on the way: [LEARNINGS.md](LEARNINGS.md); test runs: [TESTS.md](TESTS.md); the rules themselves: [SKILL.md](SKILL.md); sources: [RESEARCH.md](RESEARCH.md).
 
+## 0.36.1, 2026-12-25
+
+- `scene`: a `camera.json` whose matrices are written column by column, or that lacks frames in between, is refused with a line that says so; both were taken silently and gave a wrong track. An empty one says "no frames". Because: an independent check of 0.36.0 (40 sources over 200 frames with yaw, pitch and roll: worst bearing error 0.017 degrees at the five decimals such files are written with).
+
 ## 0.36.0, 2026-12-25
 
 - `scene`: the `listener` can be the `camera.json` that polywright writes for a shot (`pw.py camplan`, `crowd`, `duel`), so picture and sound share one camera. Because: such a file was refused for its `size` and `sensor_mm`, and its matrices would have been refused next; a track had to be converted by hand.

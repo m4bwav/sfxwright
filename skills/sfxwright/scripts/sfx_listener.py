@@ -75,9 +75,12 @@ def from_camera(d):
     rows = d.get("matrix_world_rows")
     if rows is None:
         frames = d.get("frames")
-        if not isinstance(frames, list) or not frames or not all(isinstance(f, dict) and "matrix_world" in f for f in frames):
+        if not isinstance(frames, list) or not ("sensor_mm" in d or any(isinstance(f, dict) and "matrix_world" in f for f in frames)):
             return d
-        rows = [f["matrix_world"] for f in frames]
+        rows = [f.get("matrix_world") if isinstance(f, dict) else None for f in frames]
+        nums = [f["frame"] for f in frames if isinstance(f, dict) and number(f.get("frame"))]
+        if any(b != a + 1 for a, b in zip(nums, nums[1:])):
+            raise ValueError("listener: the camera file must have every frame, in order")
     elif "frames" in d:
         raise ValueError("listener: the camera file has both frames and matrix_world_rows")
     elif isinstance(rows, list) and rows and not isinstance(rows[0], list):
@@ -85,6 +88,8 @@ def from_camera(d):
     for i, m in enumerate(rows if isinstance(rows, list) else [None]):
         if not isinstance(m, list) or len(m) != 16 or not all(number(v) for v in m):
             raise ValueError("listener frame %d: the camera matrix needs 16 numbers" % i)
+        if max(abs(a - b) for a, b in zip(m[12:], (0, 0, 0, 1))) > 1e-4:
+            raise ValueError("listener frame %d: the camera matrix must be written row by row, its last row 0, 0, 0, 1" % i)
     out = {k: v for k, v in d.items() if k not in ("matrix_world_rows", "size", "sensor_mm", "lens_mm")}
     out["frames"] = [[m[3], m[7], m[11], m[0], m[4], m[8], -m[2], -m[6], -m[10]] for m in rows]
     return out

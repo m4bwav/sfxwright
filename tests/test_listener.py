@@ -209,7 +209,9 @@ class Listener(Base):
             self.assertEqual(t.cuts, [] if name == "still" else [10])
         for doc, words in ((dict(base, matrix_world_rows=[ahead[:9]]), "16 numbers"), (dict(base, matrix_world_rows=[]), "no frames"),
                            (dict(base, matrix_world_rows="x"), "16 numbers"), (dict(base, matrix_world_rows=[ahead], frames=[]), "both"),
-                           (dict(base, frames=[{"matrix_world": ahead}, {}]), "unknown"), (dict(base, matrix_world_rows=[ahead], lens=3), "unknown lens"),
+                           (dict(base, frames=[{"matrix_world": ahead}, {}]), "frame 1"), (dict(base, frames=[]), "no frames"),
+                           (dict(base, matrix_world_rows=[[ahead[4 * c + r] for r in range(4) for c in range(4)]]), "row by row"),
+                           (dict(base, frames=[{"frame": k, "matrix_world": ahead} for k in (1, 5, 9)]), "in order"), (dict(base, matrix_world_rows=[ahead], lens=3), "unknown lens"),
                            (dict(base, matrix_world_rows=[[float("nan")] * 16]), "16 numbers")):
             (self.d / "camera.json").write_text(json.dumps(doc), encoding="utf-8")
             self.bad(words, "camera.json")
