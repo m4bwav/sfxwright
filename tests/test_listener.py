@@ -192,6 +192,28 @@ class Listener(Base):
             (self.d / name).write_text(text, encoding="utf-8")
             self.bad(words, {"file": name, "fps": 10} if name.endswith("csv") else name)
 
+    def test_a_polywright_camera_file_is_a_track(self):
+        # at (1, 2, 3), looking along +y with its right hand to +x, then turned left by 90 degrees; Blender's columns: right, up, back, place
+        ahead = [1, 0, 0, 1, 0, 0, -1, 2, 0, 1, 0, 3, 0, 0, 0, 1]
+        left = [0, 0, 1, 1, 1, 0, 0, 2, 0, 1, 0, 3, 0, 0, 0, 1]
+        base = {"fps": 10, "size": [1920, 1080], "sensor_mm": 36.0}
+        shapes = {"camplan": dict(base, frames=[{"frame": i + 1, "t": i / 10, "lens_mm": 35, "matrix_world": m} for i, m in enumerate([ahead] * 10 + [left] * 11)]),
+                  "crowd": dict(base, lens_mm=35, matrix_world_rows=[ahead] * 10 + [left] * 11), "still": dict(base, lens_mm=35, matrix_world_rows=ahead)}
+        for name, doc in shapes.items():
+            (self.d / "camera.json").write_text(json.dumps(doc), encoding="utf-8")
+            b = self.scene("camera.json", [{"file": "tone.wav", "pos": [6, 2, 3]}], name)["sources"][0]["blocks"]      # 5 m to the right
+            self.assertAlmostEqual(b[0]["az"], -90, delta=0.1)
+            self.assertAlmostEqual(b[0]["dist_m"], 5, places=2)
+            t = LI.load("camera.json", self.d)
+            self.assertAlmostEqual(t.hear([6, 2, 3], 1.5)[0], 1 if name == "still" else 0, places=5)       # turned left: now straight behind
+            self.assertEqual(t.cuts, [] if name == "still" else [10])
+        for doc, words in ((dict(base, matrix_world_rows=[ahead[:9]]), "16 numbers"), (dict(base, matrix_world_rows=[]), "no frames"),
+                           (dict(base, matrix_world_rows="x"), "16 numbers"), (dict(base, matrix_world_rows=[ahead], frames=[]), "both"),
+                           (dict(base, frames=[{"matrix_world": ahead}, {}]), "unknown"), (dict(base, matrix_world_rows=[ahead], lens=3), "unknown lens"),
+                           (dict(base, matrix_world_rows=[[float("nan")] * 16]), "16 numbers")):
+            (self.d / "camera.json").write_text(json.dumps(doc), encoding="utf-8")
+            self.bad(words, "camera.json")
+
     def test_bad_listeners(self):
         ok = [row()] * 4
         nan, inf = float("nan"), float("inf")

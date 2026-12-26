@@ -102,6 +102,7 @@ with open("cam.csv", "w", newline="") as f:
         w.writerow([n, *m.translation, *m.col[0].xyz, *(-m.col[2].xyz)])
 ```
 
+- **From polywright:** the `camera.json` of `pw.py camplan`, `crowd` or `duel` is read as it is: `"listener": "camera.json"`. It brings its own fps, and the sources use that scene's coordinates.
 - **From an engine**, per rendered frame (names from their manuals, not run here): Unity `transform.position`, `.right`, `.forward`; Godot `global_position`, `global_basis.x`, `-global_basis.z`; Unreal `GetActorLocation`, `GetActorRightVector`, `GetActorForwardVector`, in centimetres; three.js the `matrixWorld` columns 3, 0 and minus 2.
 - **First check:** each block of a world source in the report has `az` (left is positive) and `dist_m`. Compare one with the picture: a sound on the wrong side means a wrong column.
 - **A cut** is a jump in one row. The sound changes sides there within 10 ms; drawn as motion it sweeps across for a frame, and with `doppler` it chirps. Cuts are found from the track (1,194 of 1,200 in random camera moves, 1 false in 144,000 rows) and listed in the report. Set `"cuts": [48, 96]` (rows) to list them all by hand, or `[]` when there are none.

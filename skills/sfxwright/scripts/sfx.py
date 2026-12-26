@@ -75,7 +75,7 @@ import sfx_fit as FIT  # noqa: E402
 import sfx_voices as VO  # noqa: E402
 import sfx_listener as LI  # noqa: E402
 
-VERSION = "0.35.0"
+VERSION = "0.36.0"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")

@@ -69,6 +69,27 @@ def _read_csv(path):
     return {"frames": out}
 
 
+def from_camera(d):
+    """polywright's camera.json (`pw.py camplan`, `crowd`, `duel`) as a track: Blender's camera matrices, 16 numbers row by row. In
+    those the columns are right, up, backward and place. Anything else comes back as it is."""
+    rows = d.get("matrix_world_rows")
+    if rows is None:
+        frames = d.get("frames")
+        if not isinstance(frames, list) or not frames or not all(isinstance(f, dict) and "matrix_world" in f for f in frames):
+            return d
+        rows = [f["matrix_world"] for f in frames]
+    elif "frames" in d:
+        raise ValueError("listener: the camera file has both frames and matrix_world_rows")
+    elif isinstance(rows, list) and rows and not isinstance(rows[0], list):
+        rows = [rows]                              # a camera that stands still is written once
+    for i, m in enumerate(rows if isinstance(rows, list) else [None]):
+        if not isinstance(m, list) or len(m) != 16 or not all(number(v) for v in m):
+            raise ValueError("listener frame %d: the camera matrix needs 16 numbers" % i)
+    out = {k: v for k, v in d.items() if k not in ("matrix_world_rows", "size", "sensor_mm", "lens_mm")}
+    out["frames"] = [[m[3], m[7], m[11], m[0], m[4], m[8], -m[2], -m[6], -m[10]] for m in rows]
+    return out
+
+
 def load(spec, root):
     """The plan's listener entry (a path, or an object with file or frames) -> Track."""
     spec = {"file": spec} if isinstance(spec, str) else spec
@@ -80,7 +101,7 @@ def load(spec, root):
         if not isinstance(name, str) or not name:
             raise ValueError("listener: file must be a path")
         path = Path(root) / name
-        for k, v in (_read_csv(path) if path.suffix.lower() == ".csv" else read_json(path, "the listener track")).items():
+        for k, v in (_read_csv(path) if path.suffix.lower() == ".csv" else from_camera(read_json(path, "the listener track"))).items():
             if k in spec and spec[k] != v:
                 raise ValueError("listener: the plan and the track file give different values for %s" % k)
             spec[k] = v

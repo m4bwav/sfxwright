@@ -2,6 +2,10 @@
 
 What was learned on the way: [LEARNINGS.md](LEARNINGS.md); test runs: [TESTS.md](TESTS.md); the rules themselves: [SKILL.md](SKILL.md); sources: [RESEARCH.md](RESEARCH.md).
 
+## 0.36.0, 2026-12-25
+
+- `scene`: the `listener` can be the `camera.json` that polywright writes for a shot (`pw.py camplan`, `crowd`, `duel`), so picture and sound share one camera. Because: such a file was refused for its `size` and `sensor_mm`, and its matrices would have been refused next; a track had to be converted by hand.
+
 ## 0.35.0, 2026-12-25
 
 - `scene`: a `listener`, the track of a moving and turning camera or head, one row per film frame as CSV or JSON. Sources with `pos` or `path`, and `events` with `pos`, stay in the world and are heard from it. The track holds a place, a right axis and a forward axis, so no axis convention can mirror the sound. Because: keys had to be worked out by hand for each source, and eight of them still missed the bearing by 2 to 19 degrees RMS on three paths. A script that writes a key per frame gets the same angles, but not the cut (after audio.py of squirrel-view by Zambrini, MIT, https://github.com/Zambrini/squirrel-view-opus-5-6; written fresh).
