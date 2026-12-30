@@ -79,6 +79,8 @@ claude plugin marketplace add m4bwav/sfxwright
 claude plugin install sfxwright@sfxwright
 ```
 
+Google Antigravity: `agy plugin install https://github.com/m4bwav/sfxwright`.
+
 The script needs Python 3.9 or later ([how to install](https://github.com/m4bwav/sfxwright/wiki/Install-Python)) and nothing else. ffmpeg ([how to install](https://github.com/m4bwav/sfxwright/wiki/Install-Ffmpeg)) adds non-WAV input, stretch, convolution and OGG or FLAC delivery. Other agents can read `skills/sfxwright/SKILL.md` and run the script directly.
 
 ## Try it
