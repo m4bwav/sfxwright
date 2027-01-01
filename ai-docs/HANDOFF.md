@@ -1,6 +1,6 @@
 # sfxwright handoff
 
-State of 2026-12-25: version 0.35.0. The next research refresh is `next_due` in [evergreen.json](../skills/sfxwright/evergreen.json). The chip series (NES to Amiga Paula, 0.20.0 to 0.29.0) is complete. The [wiki](https://github.com/m4bwav/sfxwright/wiki) describes 0.32.0; all 176 commands on it were replayed that day.
+State of 2027-01-01: version 0.37.0. The next research refresh is `next_due` in [evergreen.json](../skills/sfxwright/evergreen.json). The chip series (NES to Amiga Paula, 0.20.0 to 0.29.0) is complete. The [wiki](https://github.com/m4bwav/sfxwright/wiki) describes 0.32.0; all 176 commands on it were replayed that day.
 
 What changed and why: [CHANGELOG.md](../skills/sfxwright/CHANGELOG.md). History: [log/](log/README.md). How to continue: [the continue prompt](plans/2026-11-06-sfxwright-continue-prompt.md).
 
@@ -8,6 +8,7 @@ What changed and why: [CHANGELOG.md](../skills/sfxwright/CHANGELOG.md). History:
 
 ## Waiting on the owner
 
+- Six played melodies in the lab (`played-melodies`): do the instruments and effects suit, and does the effect run into the music? ([log](log/2027-01-01-120000-melody.md)) After that, a wiki page with players.
 - Listening page `sfx-contact-3` in the lab: four rolling takes, 1 and 4 reworked in 0.12.2. On a pass, put the rolling player back into the README (seed 7). The wiki gallery already plays the reworked sound: its audio was compared with a fresh render on 2026-12-22 and is the same. On a fail, try a separate ball mode plus an amplitude wobble from the rotation.
 - MOSS-SoundEffect v2 against Stable Audio 3 Medium on the twelve prompts of the November bake-off. The files are downloaded; running a third party's server needs a yes.
 

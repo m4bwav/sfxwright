@@ -2,6 +2,12 @@
 
 What was learned on the way: [LEARNINGS.md](LEARNINGS.md); test runs: [TESTS.md](TESTS.md); the rules themselves: [SKILL.md](SKILL.md); sources: [RESEARCH.md](RESEARCH.md).
 
+## 0.37.0, 2027-01-01
+
+- New `melody`: a tune of 3, 4, 6, 8 or 12 notes (or your own, 3 to 16) that a player performs on one of seven synthesized instruments, and a sound effect built from its notes that peaks where music enters and rings on into it. It writes a `.melody.json` that musicwright's `mw.py carry` reads. Because: user request, after a game whose ocarina tunes set off effects that turn into songs (R-20270101-1). Nobody has listened to it yet.
+- `melody --check`: finds tunes that hold one another. Because: a game compares the last notes played, so the shorter tune goes off first; seeds 7 of `--notes 3` and `--notes 4` did this in the first try.
+- Seeded tunes skip twelve well-known ones at any pitch, and `--play` warns about them. Because: five notes leave few short tunes, and a seed would land on one by chance.
+
 ## 0.36.1, 2026-12-25
 
 - `scene`: a `camera.json` whose matrices are written column by column, or that lacks frames in between, is refused with a line that says so; both were taken silently and gave a wrong track. An empty one says "no frames". Because: an independent check of 0.36.0 (40 sources over 200 frames with yaw, pitch and roll: worst bearing error 0.017 degrees at the five decimals such files are written with).
