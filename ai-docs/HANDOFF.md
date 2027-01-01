@@ -6,6 +6,8 @@ What changed and why: [CHANGELOG.md](../skills/sfxwright/CHANGELOG.md). History:
 
 "Lab" below is the workspace beside the clones that holds takes, listening pages and host notes. It stays out of this repository.
 
+Scripts that measure recipes against recordings are in the lab under `measure/` (see its README).
+
 ## Waiting on the owner
 
 - Listening page `sfx-listen-2027-01` in the lab, twelve questions: hinge, brake, glass, rolling, leaves and gravel, paws, gunshots, sweeps, patch starters, fly-by, and blind pairs for glass and swing (`key.json` beside the page says which clip is which). On a pass: a player in the README or the wiki, each with its command. On a fail: back to Owed.
