@@ -145,3 +145,11 @@ Lessons from use. The rules they led to: [SKILL.md](SKILL.md); sources: [RESEARC
 - Evidence: GASA, table 3, read for 0.32.0 and corrected before it was written down.
 - Scope: skill
 - Status: active · helpful 1 · harmful 0 · last_confirmed 2026-12-22
+
+### L-019 · 2027-01-01 · Look at a real recording before you tune a recipe (`recording-first`)
+- Trigger: `squeal` was built from papers on friction and checked for a steady tone; three of its four kinds failed the listen. One sheet of spectrograms of real hinges and brakes showed why: they slide, halve and tick, and ours held one pitch.
+- Hypothesis: a physical model is judged by its own physics (is it tonal?) and not by the sound it should be.
+- Rule: before building or reworking a recipe, fetch three or more open recordings, look at their spectrograms beside ours, and measure the same few figures on both. Keep two or three recordings back; once you have looked at their result, fetch fresh ones for the final figures. archive.org has CC0 film libraries (search `Red Library`, `GOLD TAPE`, `SSE Library`) and public-domain field recordings (radio aporee).
+- Evidence: R-20270101-2 and -4. A listening test is still open, so this shows nearness to recordings, not success.
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2027-01-01
