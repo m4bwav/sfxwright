@@ -32,7 +32,8 @@ class Surfaces(Base):
     def test_leaves_crack_and_last(self):
         n = {s: sum(cracks(step(i, surface=s)) for i in range(1, 7)) / 6 for s in ("leaves", "gravel", "grass", "snow")}
         self.assertGreater(n["leaves"], 4)
-        self.assertLess(max(n["gravel"], n["grass"], n["snow"]), 1.5)
+        self.assertGreater(n["gravel"], 2)
+        self.assertLess(max(n["grass"], n["snow"]), 1.5)
         secs = {k: len(step(surface="leaves", **p)) / SR for k, p in (("walk", {}), ("run", {"state": "run"}), ("sneak", {"state": "sneak"}), ("paw", {"foot": "paw"}))}
         self.assertTrue(secs["paw"] < secs["run"] < secs["walk"] < secs["sneak"], secs)
 
@@ -49,10 +50,10 @@ class Surfaces(Base):
 
     def test_a_set_of_leaf_takes_is_level(self):
         # one loud crack used to set the peak of a take, and the rest of it came out 3 to 7 dB lower than its neighbours
-        for name, p in (("shoe", []), ("paw", ["foot=paw"]), ("run", ["state=run"])):
+        for name, p in (("shoe", []), ("paw", ["foot=paw"]), ("run", ["state=run"]), ("gravel", ["surface=gravel"]), ("gravelrun", ["surface=gravel", "state=run"])):
             for seed in (1, 7, 13):
                 d = self.d / ("%s%d" % (name, seed))
-                args = [a for kv in ["surface=leaves"] + p for a in ("--param", kv)]
+                args = [a for kv in (p if "gravel" in name else ["surface=leaves"] + p) for a in ("--param", kv)]
                 self.assertEqual(run("synth", "footstep", *args, "--takes", 6, "--seed", seed, "--sr", SR, "--out", d)[0], 0)
                 code, r = run("set", d)
                 self.assertEqual((code, r["flags"]), (0, []), (name, seed, r["rms_spread_db"]))

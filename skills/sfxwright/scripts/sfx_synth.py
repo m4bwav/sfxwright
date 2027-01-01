@@ -287,6 +287,12 @@ NAILS_ON = {"wood": 1.0, "stone": 1.0, "metal": 1.0, "gravel": 0.5}  # soft grou
 LITTER = {  # ((s, weight) of each contact), then rise and decay in s of the leaves it moves
     "walk": (((0.0, 1.0), (0.17, 0.75)), 0.05, 0.085), "run": (((0.0, 1.0), (0.06, 0.8)), 0.025, 0.05),
     "sneak": (((0.0, 0.7), (0.2, 1.0), (0.36, 0.6)), 0.09, 0.1), "paw": (((0.0, 1.0),), 0.012, 0.045)}
+STONES = {  # the same for gravel: heel, ball and the push off, and stones that settle after each
+    "walk": (((0.0, 1.0), (0.15, 0.8), (0.3, 0.45)), 0.03, 0.075), "run": (((0.0, 1.0), (0.07, 0.9)), 0.015, 0.055),
+    "sneak": (((0.0, 0.6), (0.2, 1.0), (0.4, 0.6)), 0.08, 0.1)}
+# low cut and high cut of the bed in Hz, its level, cracks per step, their middle Hz and spread, ring s, level (log10) and spread, thud
+LEAF_BED = (400.0, 4000.0, 0.25, 60, 3300.0, 0.45, 0.0004, 0.0021, -0.62, 0.34, 0.35)
+STONE_BED = (500.0, 5000.0, 0.26, 40, 2700.0, 0.5, 0.0005, 0.0026, -0.6, 0.34, 0.6)
 
 
 # harvestwright: sqv-soft-surfaces https://github.com/Zambrini/squirrel-view-opus-5-6 tier A 2026-12-25
@@ -300,28 +306,29 @@ def _add_ring(out, sr, i0, hz, tau, gain, phase):
         gain *= r
 
 
-def _litter(sr, rng, weight, contacts, rise, tau):
-    """Dry leaves: many brittle cracks, each a ring of 0.4 to 2 ms, spread over the whole step, over the rustle of the leaves
+def _litter(sr, rng, weight, contacts, rise, tau, bed=LEAF_BED):
+    """Dry leaves, or gravel with its own bed: many brittle cracks, each a ring of 0.4 to 2 ms, spread over the whole step, over the rustle of the leaves
     pushed aside. Crack count, rustle level and envelope were set on recordings of people walking in leaves, see RESEARCH.md."""
+    low, high, hush, count, mid, spread, short, long, loud, vary, heavy = bed
     n = int((contacts[-1][0] + rise + 4.5 * tau) * sr)
     env = [0.0] * n
     for at, w in contacts:
         for i in range(int(at * sr), n):
             q = i / sr - at
             env[i] += w * (q / rise if q < rise else math.exp((rise - q) / tau))
-    x = _lp(_lp(_hp(_hp(_noise(n, rng), 400.0, sr), 400.0, sr), 4000.0, sr), 4000.0, sr)
+    x = _lp(_lp(_hp(_hp(_noise(n, rng), low, sr), low, sr), high, sr), high, sr)
     rms = math.sqrt(sum(v * v for v in x) / n) or 1.0
-    out = [0.25 * v / rms * e for v, e in zip(x, env)]
+    out = [hush * v / rms * e for v, e in zip(x, env)]
     total = sum(w for _, w in contacts)
     for at, w in contacts:
-        for _ in range(int(60 * (0.5 + weight) * w / total * rng.uniform(0.75, 1.25))):
+        for _ in range(int(count * (0.5 + weight) * w / total * rng.uniform(0.75, 1.25))):
             i0 = int((at + rise * rng.random() + rng.expovariate(1 / tau)) * sr)
-            hz = min(11000.0, max(900.0, 3300.0 * math.exp(rng.gauss(0.0, 0.45))))
-            t, g = rng.uniform(0.0004, 0.0021), w * min(1.3, 10 ** rng.gauss(-0.62, 0.34))
+            hz = min(11000.0, max(900.0, mid * math.exp(rng.gauss(0.0, spread))))
+            t, g = rng.uniform(short, long), w * min(1.3, 10 ** rng.gauss(loud, vary))
             _add_ring(out, sr, i0, hz, t, g, rng.uniform(0, 6.283))
             _add_ring(out, sr, i0, hz * 1.63, t * 0.6, g * 0.5, rng.uniform(0, 6.283))
     thud = [0.0] * n
-    _add_ring(thud, sr, 0, rng.uniform(110, 160), 0.02, 0.35 * weight, 0.0)
+    _add_ring(thud, sr, 0, rng.uniform(110, 160), 0.02, heavy * weight, 0.0)
     return _finish(_hold_peaks(_mix(n, (1.0, 0, out), (1.0, 0, thud)), sr), sr)
 
 
@@ -377,6 +384,8 @@ def footstep(sr, rng, surface="gravel", weight=0.6, state="walk", foot="shoe", c
         raise ValueError("no claws are heard on %s; claws work on %s" % (surface, ", ".join(sorted(NAILS_ON))))
     if s.get("litter"):
         return _litter(sr, rng, weight, *LITTER["paw" if paw else state])
+    if surface == "gravel" and not paw:
+        return _litter(sr, rng, weight, *STONES[state], bed=STONE_BED)
     seconds, pulses = (PAW_SECONDS[state], ((1.0, 0.0, 0.8),)) if paw else STEP_PULSES[state]
     n = int(seconds * sr)
 

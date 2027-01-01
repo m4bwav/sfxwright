@@ -8,7 +8,7 @@ Lists first, keywords second: a new model has a name nobody searches for.
 
 Subject (models and services, rights):
 
-- Hugging Face, the most liked and the newest models for text-to-audio and video-to-audio; read each card and licence, not the tag
+- Hugging Face, the most liked and the newest models for text-to-audio and video-to-audio, also the tags `sound-effects` and `video-to-audio` (the pipeline filter for the second returns nothing); read each card and licence, not the tag
 - Stability-AI/stable-audio-3, OpenMOSS/MOSS-TTS, SonyResearch/Woosh, HunyuanVideo-Foley, Lightricks' Foley LoRA (LTX-2.5 support?)
 - elevenlabs.io/docs/overview/models, mirelo.ai/blog and /pricing
 - stability.ai/community-license-agreement, elevenlabs.io/use-policy, mirelo.ai/terms, partner.steamgames.com/doc/gettingstarted/contentsurvey, itch.io/docs/creators/quality-guidelines, freesound.org/help/faq, AI Act article 50
@@ -166,3 +166,21 @@ Breaking, swinging and thunder, read 2026-12-11 for 0.7.0. Breaking: Warren and 
 - Track: testing
 - Magnitude: 0.2
 - Applied: references/routes.md
+
+### R-20270101-4 · 2027-01-01 · What steps on gravel measure like
+- Summary: Single steps cut from five public-domain field recordings. Median per recording: 4 to 23 short cracks a second (7 dB over the 21 ms around them), crest 8 to 11 dB in 10 ms, 0.3 to 0.6 s within 15 dB of the loudest 20 ms; the centroid runs from 0.7 to 8.3 kHz, so it shows the microphone. The old `surface=gravel` had no cracks and lasted 0.27 s.
+- Result: mean distance over cracks, crest, length and flutter in fixed units. Two recordings to tune on: 1.73 and 1.92 before, 0.46 and 0.57 now. Three never used for tuning: 2.94, 2.26 and 1.98 before, 1.90, 1.59 and 1.10 now. Real wet or coarse gravel cracks two to three times as often as the recipe.
+- Limit: nobody has listened. Paws on gravel keep the older recipe.
+- Track: practice, testing
+- Sources, radio aporee on archive.org, marked public domain there: tuning https://archive.org/details/aporee_26730_30835, https://archive.org/details/aporee_71445_83354; unseen https://archive.org/details/aporee_59302_68062, https://archive.org/details/aporee_72033_84124, https://archive.org/details/aporee_33848_38939
+- Magnitude: 0.2
+- Applied: `synth footstep`, references/routes.md
+
+### R-20270101-5 · 2027-01-01 · Refresh: little changed since 2026-12-22
+- Summary: No new weights for the models named here. Corrected: two community packs load MOSS-SoundEffect v2 in ComfyUI since September and November; we said there was none. Its 12 minutes a sound may be our setup: a port for an AMD chip reports 14 s for 5 s of sound at 50 steps, without saying whether it renders the full 30 s. Mirelo's terms (dated 2026-12-25) forbid removing its marks on purpose and ask free users for a credit. New and small: OptimAI-Sound-Edge (Apache-2.0, in a browser), SFX-Forge-78M (MIT, at most 4 s).
+- Still holds: ElevenLabs v2 ends 2027-03-01; the Foley LoRA is not validated on LTX-2.5; Stability, LTX, HunyuanVideo-Foley, Woosh, Steam, itch.io and EU lines.
+- Not read: the last commits of Stable Audio 3, Woosh and HunyuanVideo-Foley (GitHub bars those pages for robots).
+- Track: tooling, subject
+- Sources: https://github.com/HuizhiXu/comfyui-moss-soundeffect-v2, https://github.com/Linchwe/ComfyUI-MOSS-SFX, https://huggingface.co/peonist-ai/moss-soundeffect-v2-loom, https://mirelo.ai/terms, https://huggingface.co/optimainetwork/OptimAI-Sound-Edge, https://huggingface.co/aretaic/SFX-Forge-78M-DiT, https://huggingface.co/amd/FoleyStream, https://elevenlabs.io/docs/overview/models.md, https://docs.ltx.io/open-source-model/feature-guides/audio/video-to-audio-foley
+- Magnitude: 0.35
+- Applied: references/routes.md, references/rights.md
