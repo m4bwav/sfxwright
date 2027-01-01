@@ -28,7 +28,7 @@ Testing (evaluation):
 
 - benchmarks that test one property of a prompt or a room at a time; listening tests and how many people listened; what CLAP scores are used for
 
-Unsettled: quality per job (one listener, one seed), MOSS-SoundEffect v2 (eight sounds made, not judged) and TinyAudio against SA3 by ear, output after crossing the Stability cap, ElevenLabs resale and training data, cleanup artifacts.
+Unsettled: quality per job (one listener, one seed), MOSS-SoundEffect v2 against SA3 on more than one take (4 to 4 in eight pairs) and TinyAudio against SA3 by ear, output after crossing the Stability cap, ElevenLabs resale and training data, cleanup artifacts.
 
 Books: Zdanowicz and Bambrick, *The Game Audio Strategy Guide* (Routledge, 2020) for the job-first gate, 3D mono, layer staging, repeated-trigger tests and footstep counts (2026-11-13).
 
@@ -127,7 +127,7 @@ Breaking, swinging and thunder, read 2026-12-11 for 0.7.0. Breaking: Warren and 
 - Track: tooling, testing
 - Sources: own measurement with https://github.com/pwilkin/openmoss (Windows build, Vulkan, a 16 GB consumer card) and its BF16 GGUF; the PyTorch code was not timed
 - Magnitude: 0.3
-- Applied: references/routes.md. Which one sounds better is open: a blind comparison is prepared.
+- Applied: references/routes.md. Which one sounds better: R-20270101-3.
 
 ### R-20261223-1 · 2026-12-23 · Starting Stable Audio 3 from a sound
 - Summary: Pons lists fourteen uses people found for Stable Audio 3, mostly as short posts. Two were tried here. Parviainen's painted sounds (strokes of band-passed noise as the start of a take) hold: on Medium the takes kept the sketch's hits, order, swell and pitch slide up to a noise level of about 0.7; of these the words alone, spelled out, gave only the slide; near 0.85 the sketch is gone. His loop variations (no prompt, noise level 0.5, new seeds) hold in part: on one-shots a take varied with its own prompt stayed nearer to the original than one varied without a prompt. Unseen cases kept for the end (a walk with uneven steps, two procedural sounds, two new prompts) agreed. Judged by readings and spectrograms; nobody has listened.
@@ -149,3 +149,20 @@ Breaking, swinging and thunder, read 2026-12-11 for 0.7.0. Breaking: Warren and 
 - Sources, all from radio aporee on archive.org, marked public domain there: https://archive.org/details/aporee_58485_67109, https://archive.org/details/aporee_16907_19692, https://archive.org/details/aporee_63152_72660, https://archive.org/details/aporee_29321_33742, https://archive.org/details/aporee_15215_17748, https://archive.org/details/aporee_14926_17397; gravel: https://archive.org/details/aporee_26730_30835, https://archive.org/details/aporee_59302_68062
 - Magnitude: 0.3
 - Applied: `synth footstep`, references/routes.md
+
+### R-20270101-2 · 2027-01-01 · What squeaking hinges and brakes measure like
+- Summary: Read from CC0 recordings of two film libraries. Four doors: voiced runs of 0.06 to 1.8 s, slip rate about 90 to 3,300 a second, sliding at a median 1.3 octaves a second with jumps to half or double, period jitter about 0.4 %, many harmonics below 1 kHz and few above, gaps with single ticks. Cars: one or two cries of 0.25 to 0.8 s at 2.1 to 2.6 kHz (one at 1.5 to 1.7), second harmonic 20 to 40 dB down, level wandering by 4 to 6 dB, over the noise of the car. The old recipe held one pitch for the whole file, with a tenth of the jitter.
+- Result: mean distance over seven figures, in units of the recordings' spread. Tuning recordings: hinge 1.75 to 0.92, brake 1.85 to 0.54 (seeds 1 to 4). Recordings fetched after tuning, seeds 7 to 9: hinge 2.93 to 1.17, brake 4.99 to 4.35. Two recordings had no tone the tracker could read. So the hinge holds on unseen doors; the brake hardly does, because those squeaks are shorter (about 0.1 s) and noisier.
+- Limit: the figures describe pitch, level and harmonics, not whether it sounds like a door. Nobody has listened yet. No open recording of a rubbed glass was found ("Wine glass" on Commons is a glass being filled), so that kind is from physics alone.
+- Also: a real door squeak flags CLICK (23.5). On the brake the flagged samples are smoother than those around them.
+- Track: practice, testing
+- Sources, all CC0 on archive.org: https://archive.org/details/Red_Library_Creaks, https://archive.org/details/Red_Library_Doors, https://archive.org/details/GOLD_TAPE_31_Doors, https://archive.org/details/SSE_Library_DOORS, https://archive.org/details/GOLD_TAPE_13_13.1_Cars, https://archive.org/details/Red_Library_Cars_1, https://archive.org/details/Red_Library_Cars_2, https://archive.org/details/SSE_Library_VEHICLES
+- Magnitude: 0.3
+- Applied: `synth squeal` (sfx_squeal.py), references/routes.md
+
+### R-20270101-3 · 2027-01-01 · MOSS-SoundEffect v2 against Stable Audio 3 Medium by ear
+- Summary: One listener, eight blind pairs of the November prompts, same loudness, random sides, first take of each. 4 to 4. MOSS: crate, button, truck, spell. SA3 Medium: swords, footstep, wind, beast. The rule set beforehand was that MOSS must clearly win to be worth 12 minutes a sound. It did not, so the default stays.
+- Limit: one take per side and one listener; a split like this says nothing about which is better per kind of sound.
+- Track: testing
+- Magnitude: 0.2
+- Applied: references/routes.md

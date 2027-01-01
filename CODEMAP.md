@@ -12,6 +12,7 @@
 | `skills/sfxwright/scripts/sfx_patch.py` | sfxwright-patch JSON: validate, upgrade, render, randomize, ear check; source/effect registry |
 | `skills/sfxwright/scripts/sfx_voices.py` | `voices`: play-call log against a voice pool, priorities, per-sound limits |
 | `skills/sfxwright/scripts/sfx_melody.py` | `melody`: played tunes, instruments, tuned effects, clashes |
+| `skills/sfxwright/scripts/sfx_squeal.py` | `synth squeal`: hinge, brake and glass (chalk is in `sfx_synth.py`) |
 | `skills/sfxwright/scripts/sfx_listener.py` | `scene`: camera or head track, cuts, world places |
 | `skills/sfxwright/schema/`, `skills/sfxwright/patches/` | patch JSON Schema; starter patches |
 | `scripts/calibrate.py` | planted-fault calibration on real audio |
