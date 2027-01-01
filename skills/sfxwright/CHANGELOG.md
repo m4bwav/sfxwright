@@ -2,6 +2,12 @@
 
 What was learned on the way: [LEARNINGS.md](LEARNINGS.md); test runs: [TESTS.md](TESTS.md); the rules themselves: [SKILL.md](SKILL.md); sources: [RESEARCH.md](RESEARCH.md).
 
+## 0.38.0, 2027-01-01
+
+- `synth squeal`: hinge, brake and glass are rebuilt. A hinge slides, drops to half its rate and breaks up into ticks; a brake cries briefly over a wheel that slows down; a glass swells, beats as the finger goes round and rings on. The old files of these three cannot be made again with this version; chalk, which passed, is the same sample for sample. Because: the three failed a listen on 2026-12-11, and next to recordings they were steady organ tones (R-20270101-2). Nobody has listened to the new ones yet.
+- `synth squeal`: `seconds` has its own default per kind (hinge 1.8, brake 1.6, glass 3.5, chalk 1.2) and must lie in 0.2 to 60. Because: a brake stops and a glass rings on, which 1.2 s has no room for.
+- references/routes.md: MOSS-SoundEffect v2 drew 4 to 4 with SA3 Medium in a blind test, so the default stays (R-20270101-3).
+
 ## 0.37.0, 2027-01-01
 
 - New `melody`: a tune of 3, 4, 6, 8 or 12 notes (or your own, 3 to 16) that a player performs on one of seven synthesized instruments, and a sound effect built from its notes that peaks where music enters and rings on into it. It writes a `.melody.json` that musicwright's `mw.py carry` reads. Because: user request, after a game whose ocarina tunes set off effects that turn into songs (R-20270101-1). Nobody has listened to it yet.

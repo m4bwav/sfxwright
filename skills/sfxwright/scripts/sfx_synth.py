@@ -1274,29 +1274,30 @@ def scrape(sr, rng, material="metal", speed=0.5, roughness=0.5, pressure=0.5, se
     return _finish(out, sr, peak=0.3 + 0.4 * pressure, fade_ms=15)
 
 
-SQUEAL_PRESETS = {  # contact point modes: (Hz, decay s), first strongest
-    "hinge": ((620.0, 0.08), (1530.0, 0.05), (2710.0, 0.03)),
-    "brake": ((2300.0, 0.25), (4600.0, 0.12), (6400.0, 0.06)),
-    "chalk": ((1650.0, 0.03), (3900.0, 0.02), (5300.0, 0.015)),
-    "glass": ((1100.0, 0.6), (2950.0, 0.3), (5600.0, 0.15)),
-}
+CHALK = ((1650.0, 0.03), (3900.0, 0.02), (5300.0, 0.015))  # contact point modes: (Hz, decay s), first strongest
 
 
-def squeal(sr, rng, kind="hinge", speed=0.3, pressure=0.5, seconds=1.2):
-    """Friction squeal: a contact dragged at speed under pressure sticks and slips, and the slips drive the body's modes.
+def squeal(sr, rng, kind="hinge", speed=0.3, pressure=0.5, seconds=None):
+    """Friction squeal. kind hinge (slips that slide, halve and tick), brake (a cry over the wheel), glass (a wet finger
+    on a rim) or chalk. speed in m/s (0.02-1), pressure 0-1. seconds: by kind, 1.2 to 3.5.
 
-    kind hinge, brake, chalk or glass (a wet finger on a rim). speed in m/s at the peak (0.02-1), pressure 0-1.
-    Friction weakens as the slip speed rises (static above kinetic), which feeds energy into the modes: a steady
-    squeal when pressure and speed balance, chatter and creaks when pressure is high for the speed. After McIntyre,
-    Schumacher and Woodhouse, "On the oscillations of musical instruments", JASA 74(5), 1983, and Avanzini, Serafin
-    and Rocchesso, "Interactive simulation of rigid body interaction with friction-induced sound generation", IEEE
-    TSAP 13(5), 2005: written fresh from the published idea.
+    hinge, brake and glass are in sfx_squeal.py. chalk is a contact dragged at speed under pressure that sticks and
+    slips and drives the body's modes: friction weakens as the slip speed rises (static above kinetic), which feeds
+    energy into them. After McIntyre, Schumacher and Woodhouse, "On the oscillations of musical instruments", JASA
+    74(5), 1983, and Avanzini, Serafin and Rocchesso, "Interactive simulation of rigid body interaction with
+    friction-induced sound generation", IEEE TSAP 13(5), 2005: written fresh from the published idea.
     """
-    modes = SQUEAL_PRESETS.get(kind)
-    if modes is None:
-        raise ValueError("kind must be one of " + ", ".join(sorted(SQUEAL_PRESETS)))
+    import sfx_squeal  # it uses this module
+    if kind != "chalk" and kind not in sfx_squeal.KINDS:
+        raise ValueError("kind must be one of " + ", ".join(sorted([*sfx_squeal.KINDS, "chalk"])))
     if not 0.02 <= speed <= 1.0 or not 0.0 <= pressure <= 1.0:
         raise ValueError("speed 0.02-1 m/s, pressure 0-1")
+    if seconds is not None and not 0.2 <= seconds <= 60:
+        raise ValueError("seconds 0.2-60")
+    if kind != "chalk":
+        make, usual = sfx_squeal.KINDS[kind]
+        return make(sr, rng, speed, pressure, usual if seconds is None else seconds)
+    modes, seconds = CHALK, 1.2 if seconds is None else seconds
     over = 4
     n = int(seconds * sr)
     dt = 1.0 / (sr * over)
