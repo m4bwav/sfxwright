@@ -22,9 +22,9 @@ A re-encoded, packed or re-synthesized copy of a sound (a parametric sketch incl
 - **MOSS-SoundEffect v2 (Apache-2.0), TinyAudio (MIT):** free for any use, no revenue limit and no claim on what you make. In `library`: `--licence apache-2.0` or `mit`.
 - **LTX-2.x with the Foley LoRA:** free below USD 10M yearly revenue, a paid licence from there on; no claim on your output (`ltx-2-community`).
 - **ElevenLabs:** the use policy bars commercial use on a free plan, and using output to train any AI model. Paid is commercial; selling as a pack unverified.
-- **Mirelo:** free plan non-commercial. On a paid plan the rights in the output are yours; it may not train AI models. Mirelo may train on your clips and results unless you switch that off (paid plans) or use an organization's API key. Every file carries an inaudible watermark and, where the format allows, Content Credentials.
+- **Mirelo:** free plan non-commercial, and it must name Mirelo as the source. Pay-as-you-go credits count as a paid plan. On a paid plan the rights in the output are yours; it may not train AI models. Mirelo may train on your clips and results unless you switch that off (paid plans) or use an organization's API key. Every file carries an inaudible watermark and, where the format allows, Content Credentials; removing them on purpose is forbidden, normal editing that drops the credentials is not (terms 7.5, read 2027-01-01).
 - **Non-commercial weights:** AudioLDM 2, TangoFlux, AudioGen, Woosh, MMAudio, ControlFoley, AudioX-Turbo. Research or personal use only.
-- **The tag is not the licence:** PrismAudio is tagged MIT, and its card allows research and teaching only. Foley-Omni is tagged MIT and ships parts of MMAudio, which are non-commercial. Read the card and the licence of every bundled part.
+- **The tag is not the licence:** PrismAudio is tagged MIT, and its card allows research and teaching only. Foley-Omni is tagged MIT and ships parts of MMAudio, which are non-commercial. FoleyStream (AMD) is tagged Apache-2.0 without a licence file and is built on HunyuanVideo-Foley, whose territory limits may come with it. Read the card and the licence of every bundled part.
 - **HunyuanVideo-Foley:** not valid in the EU, UK or South Korea; output may not improve other AI models (`hunyuan-community`).
 - **Procedural:** no training data, no licence question.
 
