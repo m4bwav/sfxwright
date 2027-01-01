@@ -48,6 +48,15 @@
    "runs": 2
   },
   {
+   "id": "trigger-6",
+   "kind": "trigger",
+   "prompt": "In my game the player plays four notes on a flute and that should set off a magic sound. Make the notes and the sound.",
+   "expectations": [
+    "the sfxwright skill is invoked"
+   ],
+   "runs": 2
+  },
+  {
    "id": "decoy-1",
    "kind": "decoy",
    "prompt": "Write a battle theme with a choir for my game.",

@@ -11,6 +11,7 @@ needed only for `gen`; without it, `gen --workflow-out` writes the workflow to h
   status        one line per sound
   plan          variation matrix: axes to file counts, with cheaper shapes side by side
   synth         render a procedural recipe
+  melody        a tune of 3, 4, 6, 8 or 12 notes the player performs, and the tuned effect it sets off; --check finds tunes that clash
   patch         render, validate, check or randomize a synth patch (JSON); starters copies examples
   fit           fit a synth patch to a recorded sound, so it can be varied and rendered again
   daw           find Audacity, LMMS or Ardour; export takes as their project files; embed bext provenance
@@ -73,9 +74,10 @@ import sfx_patch as PT  # noqa: E402
 import sfx_daw as DAW  # noqa: E402
 import sfx_fit as FIT  # noqa: E402
 import sfx_voices as VO  # noqa: E402
+import sfx_melody as ME  # noqa: E402
 import sfx_listener as LI  # noqa: E402
 
-VERSION = "0.36.1"
+VERSION = "0.37.0"
 SCHEMA = 1
 KINDS = ("one-shot", "loop", "ambience", "sequence", "stinger", "ui")
 STATUSES = ("planned", "rendered", "picked", "finished", "rejected")
@@ -725,6 +727,51 @@ def cmd_synth(a):
     res = {"ok": True, "files": files}
     if getattr(a, "mp4", None):
         res["mp4"] = write_mp4(files[0], a.mp4, " ".join([a.recipe] + ["%s=%s" % kv for kv in sorted(params.items())] + ["seed %d" % a.seed]))
+    return res
+
+
+def cmd_melody(a):
+    if a.check:
+        tunes = []
+        for f in a.check:
+            d = json.loads(Path(f).read_text(encoding="utf-8"))
+            if d.get("format") != ME.FORMAT:
+                raise Fail("%s is not a .melody.json file" % f)
+            tunes.append((Path(f).name.replace(".melody.json", ""), [n["midi"] for n in d["notes"]]))
+        bad = ME.clashes(tunes)
+        return {"ok": not bad, "tunes": len(tunes), "clashes": bad, "exit": 3}
+    if not a.out:
+        raise Fail("melody needs --out DIR (or --check FILES)")
+    if a.play and a.notes:
+        raise Fail("give --notes N for a seeded tune or --play for your own, not both")
+    tonic = ME.parse_pitch(a.tonic)
+    notes = ME.parse_play(a.play) if a.play else ME.generate(a.seed, a.notes or 6, a.mood, tonic, a.meter)
+    made = ME.build(notes, a.sr, a.seed, a.instrument, a.effect, a.mood, tonic, a.bpm, a.meter, a.bloom_bars, a.tail_bars)
+    spec, name, folder = made["spec"], a.name or "melody_%02d_s%d" % (len(notes), a.seed), Path(a.out)
+    folder.mkdir(parents=True, exist_ok=True)
+    gap = int(spec["timing_s"]["bloom_at"] * a.sr)
+    both = S._mix(gap + len(made["bloom"]), (1.0, 0, made["trigger"]), (1.0, gap, made["bloom"]))
+    sounds = {"trigger": made["trigger"], "bloom": made["bloom"], "preview": S._finish(both, a.sr, peak=0.7)}
+    sounds.update({"note_" + k.replace("#", "s"): v for k, v in made["samples"].items()} if a.samples else {})
+    files = {}
+    for part, x in sounds.items():
+        f = folder / ("%s_%s.wav" % (name, part))
+        A.write_wav(f, A.Audio(a.sr, [x]))
+        write_side(f, {"type": "procedural", "recipe": "melody", "part": part, "params": {k: spec[k] for k in ("instrument", "effect", "mood", "tonic", "bpm", "meter")},
+                       "tune": " ".join("%s:%g" % (n["pitch"], n["beats"]) for n in spec["notes"]), "seed": a.seed, "licence": "procedural",
+                       "tool": "sfxwright %s" % VERSION, "date": today(), "ai_generated": False})
+        files[part] = f.name
+    spec = dict(spec, name=name, files=files)
+    doc = folder / (name + ".melody.json")
+    doc.write_text(json.dumps(spec, indent=1), encoding="utf-8")
+    res = {"ok": True, "melody": str(doc), "tune": " ".join("%s:%g" % (n["pitch"], n["beats"]) for n in spec["notes"]), "timing_s": spec["timing_s"],
+           "files": [str(folder / f) for f in files.values()], "warnings": []}
+    if spec["known_tune"]:
+        res["warnings"].append("this tune holds a famous game melody note for note; change it before you ship")
+    if spec["off_mode"]:
+        res["warnings"].append("outside %s %s: %s; pick another --mood or --tonic so the music can follow" % (spec["tonic"][:-1], spec["mode"], ", ".join(spec["off_mode"])))
+    if a.mp4:
+        res["mp4"] = write_mp4(str(folder / files["preview"]), a.mp4, "%s, %d notes, %s, seed %d" % (a.instrument, len(notes), spec["effect"], a.seed))
     return res
 
 
@@ -2914,6 +2961,24 @@ def build_parser():
     c.add_argument("--range", type=int, metavar="N", help="expressive range over seeds 1..N; writes nothing")
     for k, h in (("hs", "sea: significant wave height m"), ("tp", "sea: peak period s"), ("wind", "sea: wind U10 m/s"), ("foam", "sea: whitecap cover 0..1"), ("seconds", "length s")):
         c.add_argument("--" + k, type=float, help=h)
+    c = add("melody", cmd_melody)
+    c.add_argument("--notes", type=int, choices=ME.COUNTS, help="length of a seeded tune (default 6)")
+    c.add_argument("--play", help="your own tune instead, 3 to 16 notes, pitch:beats, e.g. 'A4:1 E4 G4:2'")
+    c.add_argument("--instrument", default="ocarina", choices=sorted(ME.INSTRUMENTS))
+    c.add_argument("--effect", choices=ME.EFFECTS, help="default follows the instrument")
+    c.add_argument("--mood", default="mystic", choices=sorted(ME.MOODS), help="the five playable notes and the mode")
+    c.add_argument("--tonic", default="D4")
+    c.add_argument("--bpm", type=float, default=96.0)
+    c.add_argument("--meter", type=int, default=4, choices=(3, 4), help="beats in a bar")
+    c.add_argument("--bloom-bars", type=int, default=1, dest="bloom_bars", help="bars from the last note to the music")
+    c.add_argument("--tail-bars", type=float, default=1.0, dest="tail_bars", help="how far the effect rings on into the music")
+    c.add_argument("--seed", type=int, default=1)
+    c.add_argument("--sr", type=int, default=44100)
+    c.add_argument("--samples", action="store_true", help="also one WAV per playable note, for the player's own input")
+    c.add_argument("--name")
+    c.add_argument("--out", help="folder")
+    c.add_argument("--mp4", help="also a waveform-playhead MP4 of tune and effect (needs ffmpeg)")
+    c.add_argument("--check", nargs="+", metavar="FILE", help="melody.json files of one game: which tunes set each other off (exit 3)")
     c = add("patch", cmd_patch)
     c.add_argument("action", choices=("render", "validate", "check", "randomize", "starters"))
     c.add_argument("patch", nargs="?")

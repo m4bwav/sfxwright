@@ -1,9 +1,9 @@
 ---
 name: sfxwright
-description: "Plan, make, edit, check and document sound effects for games, film, video and apps, keeping each file's source and licence on disk. A brief, shot list or game event list becomes a sound list; sounds come from procedural recipes with no model, any reachable ComfyUI, hosted APIs or CC0 libraries; variation sets, ambience loops, layers, footstep sequences, seeded 8-bit sounds and waveform videos with a moving playhead are built by script; measured checks catch clipping, clicks, DC, cut ends, padding and bad seams; `ship` answers 'can we ship this?'. Use whenever a project needs a sound effect or foley: 'I need a door creak', 'sound list for my game', 'footsteps on gravel', 'add sound to this cut', 'six variations of this hit', 'why does this loop click', 'can I use this Freesound file commercially', 'which AI model for SFX'. Also first for any request to recreate a sound from a named film or a famous trademarked sound. Whole music cues and songs are musicwright; voices are voicewright. Also 'refresh sfxwright'."
+description: "Plan, make, edit, check and document sound effects for games, film, video and apps, keeping each file's source and licence on disk. A brief, shot list or game event list becomes a sound list; sounds come from procedural recipes with no model, any reachable ComfyUI, hosted APIs or CC0 libraries; variation sets, ambience loops, layers, footstep sequences, seeded 8-bit sounds and waveform videos with a moving playhead are built by script; measured checks catch clipping, clicks, DC, cut ends, padding and bad seams; `ship` answers 'can we ship this?'. Use whenever a project needs a sound effect or foley: 'I need a door creak', 'sound list for my game', 'footsteps on gravel', 'add sound to this cut', 'a tune the player plays casts a spell', 'can I use this Freesound file commercially', 'which AI model for SFX'. Also first for any request to recreate a sound from a named film or a famous trademarked sound. Whole music cues and songs are musicwright; voices are voicewright. Also 'refresh sfxwright'."
 license: MIT
 metadata:
-  version: 0.36.1
+  version: 0.37.0
 ---
 
 # sfxwright
@@ -40,6 +40,7 @@ SFX synth footstep --param surface=gravel --takes 6 --out takes/ --name step   #
 SFX synth retro --seed 7 --out a.wav --mp4 a.mp4   # MP4 preview: waveform + synced playhead
 SFX synth retro --twice; SFX synth retro --range 12   # determinism; spread over seeds, samey flag
 SFX synth riser --param seconds=2 --param curve=3   # also downlifter, subdrop; --param shepard=1 for an endless rise
+SFX melody --notes 6 --instrument ocarina --seed 7 --out songs/   # a tune the player performs and the tuned effect it sets off
 SFX patch render patches/coin.json --out coin.wav   # JSON synth patch; also validate, check, randomize --seed N --amount 0.3, starters --out DIR
 SFX gen "heavy wooden crate dropped on concrete, dead room" --seconds 2 --takes 4 --out takes/ --name crate
 SFX gen --from picked.flac --takes 6   # variations of a take; gen "WORDS" --from sketch.wav: its timing and pitch curve, your words
@@ -50,6 +51,8 @@ SFX register sounds.json crate takes/crate_01.flac
 ```
 
 A sound built from layers, envelopes, sweeps, LFOs and effects goes in an `sfxwright-patch` JSON: [references/patch.md](references/patch.md). Start from `patch starters`; `patch check` flags loud, long, high layers. To turn a recorded sound into a patch you can vary, `SFX fit sample.wav --render fit.wav`; to hear or arrange takes in Audacity or LMMS, `SFX daw export|open`; provenance into the WAV, `SFX daw bext`: [references/daw.md](references/daw.md).
+
+A tune of 3, 4, 6, 8 or 12 notes that the player performs (an ocarina song, a spell, a door code), its effect in the same notes, and the check for tunes that set each other off: [references/melody.md](references/melody.md). musicwright's `mw.py carry` turns it into the song.
 
 Retro sounds that must obey a real chip (NES, Game Boy, SNES, Genesis, C64 SID, Apple II speaker, PC speaker, AdLib OPL2, Sound Blaster, Amiga Paula): synthesis detail in [references/chip-era.md](references/chip-era.md); seeded, limit-checked takes come from procwright `sfx --chip NES`, `--chip GB`, `--chip SNES`, `--chip GEN`, `--chip SID`, `--chip APPLE2`, `--chip PCSPK`, `--chip OPL2`, `--chip SB` or `--chip PAULA`.
 
@@ -98,7 +101,7 @@ The route, the list path, flags per batch, what was heard and by whom, and the `
 ## Rules
 
 - Never call a generated sound recorded or AI-free. `ship` lists what needs disclosure.
-- Music with notes, key and tempo goes to musicwright; dialogue and its room tone go to voicewright or cinewright.
+- Music with notes, key and tempo goes to musicwright, except a short played tune and its effect (`melody`); dialogue and its room tone go to voicewright or cinewright.
 - Samples published with the plugin must have clear rights.
 
 ## While working: capture learnings

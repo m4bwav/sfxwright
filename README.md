@@ -58,6 +58,7 @@ More in the [Sound gallery](https://github.com/m4bwav/sfxwright/wiki/Sound-Galle
 | `sfx.py set` | Are these variations near-duplicates? Is one an outlier? Do levels match? |
 | `sfx.py timing` | Is this sequence too even, or one sample repeating? |
 | `sfx.py compare` | How far is a re-encoded or re-synthesized copy from its reference? Band error over time, envelope, spectrum, level |
+| `sfx.py melody` | A tune of 3 to 12 notes the player performs on an ocarina, harp, horn or other instrument, and the sound effect it sets off in the same notes; `--check` finds tunes that set each other off |
 | `sfx.py patch` | Render, validate, randomize or ear-check a JSON synth patch (layers, envelopes, filter sweeps, LFOs, effects) |
 | `sfx.py scene` | Move sources through a room from a JSON plan, or hear sounds fixed in the world from a camera track exported from Blender or an engine: pan, distance, reverb send, stereo out |
 | `sfx.py avsync` | Does the sound land on the picture? Lag in ms and how many motion events have a sound (needs ffmpeg) |
