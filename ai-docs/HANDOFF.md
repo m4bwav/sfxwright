@@ -10,7 +10,7 @@ Scripts that measure recipes against recordings are in the lab under `measure/` 
 
 ## Waiting on the owner
 
-- Listening page `sfx-listen-2027-01` in the lab, twelve questions: hinge, brake, glass, rolling, leaves and gravel, paws, gunshots, sweeps, patch starters, fly-by, and blind pairs for glass and swing (`key.json` beside the page says which clip is which). On a pass: a player in the README or the wiki, each with its command. On a fail: back to Owed.
+- Listening page `sfx-listen-2027-01` in the lab, twelve questions: hinge, brake, glass, rolling, leaves and gravel, paws, gunshots, sweeps, patch starters, fly-by, and blind pairs for glass and swing (`key.json` beside the page says which clip is which). The owner may answer on `phone.html` beside it instead, a copy for the phone: then the answers arrive as text in the chat, starting with `sfx-listen-2027-01`. `askwright dashboard --remote` needs one command run as administrator first (`tailscale serve --bg --https=47631 http://127.0.0.1:47631`). On a pass: a player in the README or the wiki, each with its command. On a fail: back to Owed.
 - Six played melodies in the lab (`played-melodies`, a page of its own): do the instruments and effects suit, and does the effect run into the music? ([log](log/2027-01-01-120000-melody.md)) After that, a wiki page with players.
 
 ## Owed, in order
